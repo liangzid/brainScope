@@ -5,7 +5,7 @@ from pathlib import Path
 
 from brainscope.miao2025 import write_inspection
 from brainscope.routing import extract_manifest_routing
-from brainscope.stage1 import build_timepoint_prefix_features, run_situation_association
+from brainscope.associate_ratings import build_timepoint_prefix_features, run_situation_association
 
 
 def main() -> None:
