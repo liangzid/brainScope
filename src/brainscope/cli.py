@@ -3,9 +3,26 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+
 from brainscope.miao2025 import write_inspection
 from brainscope.routing import extract_manifest_routing
 from brainscope.associate_ratings import build_timepoint_prefix_features, run_situation_association
+from brainscope.expert_path import (
+    build_expert_vectors,
+    select_experts,
+    cross_narrative_validate,
+    summarize_cross_narrative,
+    path_similarity_matrix,
+    layer_expert_map,
+)
+from brainscope.benchmark import (
+    download_all,
+    segment_all,
+    run_quality_pipeline,
+    cluster_narratives,
+)
 
 
 def main() -> None:
@@ -35,6 +52,27 @@ def main() -> None:
     prefix.add_argument("--timepoints", required=True)
     prefix.add_argument("--out", required=True)
 
+    ep = sub.add_parser("expert-path", help="Systematic expert-path analysis: build vectors, select experts, cross-validate.")
+    ep.add_argument("--routing-dir", required=True)
+    ep.add_argument("--timepoints", required=True)
+    ep.add_argument("--out", required=True)
+    ep.add_argument("--target", default="social", choices=["social", "tom"])
+    ep.add_argument("--n-experts", type=int, default=40, help="Number of top experts to select.")
+
+    bench = sub.add_parser("benchmark-build", help="Download, segment, and quality-filter narrative units.")
+    bench.add_argument("--data-dir", required=True, help="Output directory for raw text files.")
+    bench.add_argument("--manifest-out", required=True, help="Path to save segmented manifest parquet.")
+    bench.add_argument("--gutenberg-books", type=int, default=500)
+    bench.add_argument("--reddit-posts", type=int, default=5000)
+    bench.add_argument("--fanfiction-works", type=int, default=1000)
+    bench.add_argument("--skip-download", action="store_true")
+
+    cluster_cmd = sub.add_parser("benchmark-cluster", help="Embed and cluster narrative units.")
+    cluster_cmd.add_argument("--manifest", required=True, help="Segmented manifest parquet.")
+    cluster_cmd.add_argument("--out", required=True, help="Output parquet with topic_cluster column.")
+    cluster_cmd.add_argument("--n-clusters", type=int, default=70)
+    cluster_cmd.add_argument("--cache-dir", default=None)
+
     args = parser.parse_args()
     if args.cmd == "inspect-miao":
         paths = write_inspection(args.zip, args.out)
@@ -52,6 +90,67 @@ def main() -> None:
         paths = run_situation_association(args.routing_dir, args.alignment, args.out)
     elif args.cmd == "aggregate-timepoints":
         paths = build_timepoint_prefix_features(args.routing_dir, args.timepoints, args.out)
+    elif args.cmd == "expert-path":
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+
+        df = build_expert_vectors(args.routing_dir, args.timepoints)
+        df.to_parquet(out / "expert_vectors.parquet", index=False)
+        print(f"expert_vectors: {len(df)} timepoints, 256 experts")
+
+        experts, coefs = select_experts(df, target=args.target, n_experts=args.n_experts)
+        pd.DataFrame({"expert": experts, "coefficient": coefs[np.argsort(np.abs(coefs))[::-1][:len(experts)]]}).to_csv(
+            out / f"selected_experts_{args.target}.csv", index=False
+        )
+        print(f"selected {len(experts)} experts for {args.target}")
+
+        cv_results = cross_narrative_validate(df, target=args.target, expert_indices=experts)
+        cv_results.to_csv(out / f"cross_narrative_{args.target}.csv", index=False)
+        summary = summarize_cross_narrative(cv_results)
+        for k, v in summary.items():
+            print(f"  {k}: {v:.4f}" if isinstance(v, float) else f"  {k}: {v}")
+
+        sim = path_similarity_matrix(df, expert_indices=experts, target=args.target)
+        sim.to_csv(out / f"path_similarity_{args.target}.csv", index=False)
+
+        layers = layer_expert_map(args.routing_dir, expert_indices=experts, target=args.target)
+        layers.to_csv(out / f"layer_map_{args.target}.csv", index=False)
+
+        paths = {
+            "vectors": out / "expert_vectors.parquet",
+            "selected_experts": out / f"selected_experts_{args.target}.csv",
+            "cross_narrative": out / f"cross_narrative_{args.target}.csv",
+            "path_similarity": out / f"path_similarity_{args.target}.csv",
+            "layer_map": out / f"layer_map_{args.target}.csv",
+        }
+    elif args.cmd == "benchmark-build":
+        if not args.skip_download:
+            results = download_all(
+                args.data_dir,
+                gutenberg_books=args.gutenberg_books,
+                reddit_posts=args.reddit_posts,
+                fanfiction_works=args.fanfiction_works,
+            )
+        else:
+            results = {"data_dir": args.data_dir}
+
+        manifest = segment_all(args.data_dir)
+        manifest = run_quality_pipeline(manifest)
+        manifest.to_parquet(args.manifest_out, index=False)
+        print(f"Manifest saved: {args.manifest_out} ({len(manifest)} units)")
+        paths = {"manifest": args.manifest_out}
+    elif args.cmd == "benchmark-cluster":
+        manifest = pd.read_parquet(args.manifest)
+        manifest = cluster_narratives(
+            manifest,
+            text_col="text",
+            n_clusters=args.n_clusters,
+            method="kmeans",
+            cache_dir=args.cache_dir,
+        )
+        manifest.to_parquet(args.out, index=False)
+        print(f"Clustered manifest saved: {args.out}")
+        paths = {"clustered": args.out}
     else:
         raise AssertionError(args.cmd)
 

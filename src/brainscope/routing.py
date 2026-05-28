@@ -43,7 +43,7 @@ def _patch_transformers_remote_compatibility() -> None:
     if not getattr(modeling_utils.PreTrainedModel, "_brainscope_rope_patch", False):
         original_init_weights = modeling_utils.PreTrainedModel._init_weights
 
-        def _init_weights_with_remote_rope_compat(self, module, is_remote_code=False):
+        def _init_weights_with_remote_rope_compat(self, module, *args, **kwargs):
             if (
                 "RotaryEmbedding" in module.__class__.__name__
                 and hasattr(module, "original_inv_freq")
@@ -56,7 +56,7 @@ def _patch_transformers_remote_compatibility() -> None:
                 torch.nn.init.zeros_(module.original_inv_freq)
                 module.original_inv_freq.copy_(buffer_value)
                 return
-            return original_init_weights(self, module, is_remote_code)
+            return original_init_weights(self, module, *args, **kwargs)
 
         modeling_utils.PreTrainedModel._init_weights = _init_weights_with_remote_rope_compat
         modeling_utils.PreTrainedModel._brainscope_rope_patch = True
@@ -104,7 +104,9 @@ def _router_probs(logits: torch.Tensor, expert_selection_fn: str | None = None) 
 
 
 def load_causal_lm(model_id: str, dtype: str = "bfloat16", device_map: str = "auto"):
-    _patch_transformers_remote_compatibility()
+    is_remote_code_model = _model_uses_remote_code(model_id)
+    if is_remote_code_model:
+        _patch_transformers_remote_compatibility()
     torch_dtype = getattr(torch, dtype)
     tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
     model = AutoModelForCausalLM.from_pretrained(
@@ -115,12 +117,31 @@ def load_causal_lm(model_id: str, dtype: str = "bfloat16", device_map: str = "au
     )
     if hasattr(model.config, "output_router_logits"):
         model.config.output_router_logits = True
-    if hasattr(model.config, "text_config") and hasattr(model.config.text_config, "output_router_logits"):
-        model.config.text_config.output_router_logits = True
-    _patch_remote_output_capture(model)
-    _patch_remote_load_balancing_loss(model)
+    _try_set_text_config_router_logits(model.config)
+    if is_remote_code_model:
+        _patch_remote_output_capture(model)
+        _patch_remote_load_balancing_loss(model)
     model.eval()
     return tokenizer, model
+
+
+def _model_uses_remote_code(model_id: str) -> bool:
+    """Detect whether a Hugging Face model uses remote code (e.g., EMO/StdMoE)."""
+    from huggingface_hub import list_repo_files
+    try:
+        files = list_repo_files(model_id)
+        return "modeling_emo.py" in files or "modeling_olmoe.py" in files or "modeling_std_moe.py" in files
+    except Exception:
+        return False
+
+
+def _try_set_text_config_router_logits(config) -> None:
+    try:
+        tc = config.get_text_config()
+    except Exception:
+        tc = getattr(config, "text_config", None)
+    if tc is not None and hasattr(tc, "output_router_logits"):
+        tc.output_router_logits = True
 
 
 def _patch_remote_output_capture(model) -> None:

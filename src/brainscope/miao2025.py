@@ -124,6 +124,17 @@ def read_text_situations(zip_path: str | Path) -> dict[SituationKey, str]:
     return texts
 
 
+def _derive_situation_texts_from_ratings(zip_path: str | Path) -> dict[SituationKey, str]:
+    """Derive situation text from rating word sequences for narratives without direct text files."""
+    texts: dict[SituationKey, str] = {}
+    rating_table = read_all_ratings(zip_path)
+    for (narrative, situation), group in rating_table.groupby(["narrative", "situation"]):
+        key = SituationKey(int(narrative), int(situation))
+        words = unique_consecutive_words(group["word"])
+        texts[key] = " ".join(words)
+    return texts
+
+
 def read_all_narrative_rtf(zip_path: str | Path) -> dict[int, str]:
     texts: dict[int, str] = {}
     with zipfile.ZipFile(zip_path) as zf:
@@ -198,6 +209,8 @@ def build_situation_manifest(zip_path: str | Path) -> pd.DataFrame:
     counterbalance = read_counterbalance(zip_path)
     durations = read_duration_info(zip_path)
     text_situations = read_text_situations(zip_path)
+    derived_texts = _derive_situation_texts_from_ratings(zip_path)
+    all_texts = {**derived_texts, **text_situations}  # direct text takes priority
 
     rows = []
     for _, row in counterbalance[counterbalance["narrative"].between(1, 8)].iterrows():
@@ -205,7 +218,7 @@ def build_situation_manifest(zip_path: str | Path) -> pd.DataFrame:
         duration = durations[
             (durations["narrative"] == key.narrative) & (durations["situation"] == key.situation)
         ]
-        text = text_situations.get(key)
+        text = all_texts.get(key)
         rows.append(
             {
                 "sample_id": key.sample_id,
@@ -222,6 +235,12 @@ def build_situation_manifest(zip_path: str | Path) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows).sort_values(["narrative", "situation"]).reset_index(drop=True)
+
+
+def _build_rating_text_for_timepoints(rating_group: pd.DataFrame) -> str:
+    """Build situation text from rating word sequence."""
+    words = unique_consecutive_words(rating_group["word"])
+    return " ".join(words)
 
 
 def inspect_alignment(zip_path: str | Path) -> pd.DataFrame:
