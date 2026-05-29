@@ -17,13 +17,14 @@ DIMENSIONS = {
     "cooperation": "Cooperative behavior, mutual goals, alliance (0-100)",
     "conflict": "Interpersonal conflict, competition, aggression (0-100)",
     "ingroup_outgroup": "In-group/out-group dynamics, us vs them framing (0-100)",
-    # 2. Theory of Mind
-    "tom_belief": "Attribution of beliefs and knowledge states, including false beliefs (0-100)",
-    "tom_intention": "Inference of character intentions and goals (0-100)",
-    "tom_emotion": "Attribution of emotional states to characters (0-100)",
-    "tom_desire": "Attribution of desires, wishes, and motivations (0-100)",
-    "tom_deception": "Recognition of deception, lying, concealment, manipulation (0-100)",
-    "tom_perspective": "Perspective-taking and viewpoint shifts between characters (0-100)",
+    # 2. Theory of Mind (simplified: composite + two key sub-dimensions)
+    "tom_overall": (
+        "How much does the text require reasoning about what characters are THINKING and FEELING? "
+        "This includes inferring beliefs, intentions, emotions, desires, and perspectives. "
+        "0 = no mental state content. 50 = some mental states mentioned. 100 = rich, multi-character mental state reasoning."
+    ),
+    "tom_emotion": "Attribution and inference of emotional states in characters (0-100)",
+    "tom_deception": "Deception, lying, concealment, or manipulation between characters (0-100)",
     # 3. Emotion
     "valence": "Positive/negative affect (Russell's circumplex: 0=very negative, 50=neutral, 100=very positive)",
     "arousal": "High/low arousal intensity (0-100)",
