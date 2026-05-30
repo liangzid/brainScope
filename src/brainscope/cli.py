@@ -73,6 +73,15 @@ def main() -> None:
     cluster_cmd.add_argument("--n-clusters", type=int, default=70)
     cluster_cmd.add_argument("--cache-dir", default=None)
 
+    annotate_cmd = sub.add_parser("benchmark-annotate", help="Annotate narrative units with LLM (DeepSeek-V4-Flash).")
+    annotate_cmd.add_argument("--manifest", required=True, help="Quality-filtered manifest parquet.")
+    annotate_cmd.add_argument("--out", required=True, help="Output parquet with LLM annotation columns.")
+    annotate_cmd.add_argument("--max-workers", type=int, default=20)
+
+    classify_cmd = sub.add_parser("benchmark-classify", help="Hierarchical taxonomy classification.")
+    classify_cmd.add_argument("--manifest", required=True, help="Annotated manifest parquet.")
+    classify_cmd.add_argument("--out", required=True, help="Output parquet with dominant dimension columns.")
+
     args = parser.parse_args()
     if args.cmd == "inspect-miao":
         paths = write_inspection(args.zip, args.out)
@@ -151,6 +160,31 @@ def main() -> None:
         manifest.to_parquet(args.out, index=False)
         print(f"Clustered manifest saved: {args.out}")
         paths = {"clustered": args.out}
+    elif args.cmd == "benchmark-annotate":
+        from brainscope.benchmark.annotate_deepseek import annotate_dataframe
+        manifest = pd.read_parquet(args.manifest)
+        manifest = annotate_dataframe(manifest, text_col="text", max_workers=args.max_workers)
+        manifest.to_parquet(args.out, index=False)
+        print(f"Annotated manifest saved: {args.out}")
+        paths = {"annotated": args.out}
+    elif args.cmd == "benchmark-classify":
+        manifest = pd.read_parquet(args.manifest)
+        taxonomy = {
+            "social_cognition": ["social_presence","social_hierarchy","cooperation","conflict","ingroup_outgroup"],
+            "theory_of_mind": ["tom_overall","tom_emotion","tom_deception"],
+            "emotion": ["fear","anger","joy","sadness","disgust","surprise","valence","arousal"],
+            "moral_judgment": ["care_harm","fairness","loyalty","authority","sanctity","liberty"],
+            "narrative_structure": ["narrative_complexity","temporal_structure","dialogue_ratio","character_density","causality"],
+            "epistemic": ["factual_density","logical_reasoning","uncertainty","planning"],
+        }
+        for father, dims in taxonomy.items():
+            available = [d for d in dims if d in manifest.columns]
+            if available:
+                manifest[f"{father}_dominant"] = manifest[available].idxmax(axis=1)
+                manifest[f"{father}_dominant_score"] = manifest[available].max(axis=1)
+        manifest.to_parquet(args.out, index=False)
+        print(f"Classified manifest saved: {args.out}")
+        paths = {"classified": args.out}
     else:
         raise AssertionError(args.cmd)
 
