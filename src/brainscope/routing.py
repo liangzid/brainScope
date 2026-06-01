@@ -187,8 +187,7 @@ def extract_text_routing(
     model,
     text: str,
     sample_id: str,
-    narrative: int,
-    situation: int,
+    extra_meta: dict | None = None,
     top_k: int | None = None,
     max_length: int | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
@@ -218,6 +217,7 @@ def extract_text_routing(
     config_top_k = getattr(getattr(model.config, "text_config", model.config), "num_experts_per_tok", None)
     top_k = int(top_k or config_top_k or 8)
 
+    extra_meta = extra_meta or {}
     rows = []
     batch_size, seq_len = model_inputs["input_ids"].shape
     tokens = tokenizer.convert_ids_to_tokens(input_ids)
@@ -242,24 +242,22 @@ def extract_text_routing(
         for token_idx in range(seq_len):
             start, end = offsets[token_idx]
             word_index = token_word_index(int(start), int(end))
-            rows.append(
-                {
-                    "sample_id": sample_id,
-                    "narrative": narrative,
-                    "situation": situation,
-                    "token_index": token_idx,
-                    "token_id": input_ids[token_idx],
-                    "token_text": tokens[token_idx],
-                    "char_start": int(start),
-                    "char_end": int(end),
-                    "text_word_index": word_index,
-                    "layer": layer_idx,
-                    "top_expert_ids": indices[token_idx].numpy().astype(np.int16).tolist(),
-                    "top_expert_probs": values[token_idx].numpy().astype(np.float32).tolist(),
-                    "routing_entropy": float(entropy[token_idx].item()),
-                    "routing_margin": float(margin[token_idx].item()),
-                }
-            )
+            row = {
+                "sample_id": sample_id,
+                "token_index": token_idx,
+                "token_id": input_ids[token_idx],
+                "token_text": tokens[token_idx],
+                "char_start": int(start),
+                "char_end": int(end),
+                "text_word_index": word_index,
+                "layer": layer_idx,
+                "top_expert_ids": indices[token_idx].numpy().astype(np.int16).tolist(),
+                "top_expert_probs": values[token_idx].numpy().astype(np.float32).tolist(),
+                "routing_entropy": float(entropy[token_idx].item()),
+                "routing_margin": float(margin[token_idx].item()),
+            }
+            row.update(extra_meta)
+            rows.append(row)
     metadata = {
         "sample_id": sample_id,
         "n_tokens": seq_len,
@@ -279,6 +277,12 @@ def extract_manifest_routing(
     max_length: int | None = None,
     dtype: str = "bfloat16",
 ) -> Path:
+    """Extract token-level MoE routing for Miao2025 direct-text situations (legacy).
+
+    This function remains for backward compatibility. It filters the manifest
+    for ``has_direct_text_file`` and passes ``narrative``, ``situation`` as
+    extra_meta so downstream code expecting those columns continues to work.
+    """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     tokenizer, model = load_causal_lm(model_id, dtype=dtype)
@@ -294,12 +298,269 @@ def extract_manifest_routing(
             model,
             text=row.text,
             sample_id=row.sample_id,
-            narrative=int(row.narrative),
-            situation=int(row.situation),
+            extra_meta={"narrative": int(row.narrative), "situation": int(row.situation)},
             top_k=top_k,
             max_length=max_length,
         )
         df.to_parquet(out / f"{row.sample_id}.routing.parquet", index=False)
         metadata["samples"].append(sample_meta)
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    return out
+
+
+def extract_routing_from_manifest(
+    manifest_path: str | Path,
+    out_dir: str | Path,
+    model_id: str,
+    id_column: str = "sample_id",
+    text_column: str = "text",
+    extra_meta_columns: list[str] | None = None,
+    limit: int | None = None,
+    top_k: int | None = None,
+    max_length: int | None = None,
+    dtype: str = "bfloat16",
+    device_map: str = "auto",
+) -> Path:
+    """Generic single-GPU token-level MoE routing extraction from a manifest.
+
+    Reads a parquet manifest containing text samples, extracts per-token MoE
+    routing for each, and writes one parquet per sample to ``out_dir``.
+    Existing files (keyed by ``id_column``) are skipped, making re-runs safe.
+
+    Parameters
+    ----------
+    manifest_path : path
+        Parquet manifest. Must contain at least ``id_column`` and ``text_column``.
+    out_dir : path
+        Output directory for ``{id}.routing.parquet`` files.
+    model_id : str
+        Hugging Face model id.
+    id_column : str
+        Column used as unique sample identifier (default ``"sample_id"``).
+    text_column : str
+        Column containing the input text.
+    extra_meta_columns : list[str] | None
+        Additional columns to store in each routing row (e.g. ``["source"]``).
+    limit, top_k, max_length, dtype, device_map
+        Forwarded to model loading / routing extraction.
+    """
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    tokenizer, model = load_causal_lm(model_id, dtype=dtype, device_map=device_map)
+    manifest = pd.read_parquet(manifest_path)
+    manifest = manifest[manifest[text_column].notna()].copy()
+    if limit is not None:
+        manifest = manifest.head(limit)
+
+    n_done = 0
+    n_skip = 0
+    for row in tqdm(list(manifest.itertuples()), desc="routing"):
+        unit_id = str(getattr(row, id_column))
+        out_file = out / f"{unit_id}.routing.parquet"
+        if out_file.exists():
+            n_skip += 1
+            continue
+
+        text = getattr(row, text_column)
+        extra_meta = {}
+        if extra_meta_columns:
+            for col in extra_meta_columns:
+                val = getattr(row, col, None)
+                if val is not None and (not isinstance(val, float) or not pd.isna(val)):
+                    extra_meta[col] = val
+
+        df, _sample_meta = extract_text_routing(
+            tokenizer,
+            model,
+            text=text,
+            sample_id=unit_id,
+            extra_meta=extra_meta,
+            top_k=top_k,
+            max_length=max_length,
+        )
+        df.to_parquet(out_file, index=False)
+        n_done += 1
+
+    if n_skip:
+        print(f"Skipped {n_skip} existing routing files.")
+    print(f"Extracted routing for {n_done} units → {out}")
+    return out
+
+
+def _routing_worker(
+    gpu_ids_str: str,
+    manifest_chunk_json: str,
+    out_dir: str,
+    model_id: str,
+    id_column: str,
+    text_column: str,
+    extra_meta_columns: list[str] | None,
+    top_k: int | None,
+    max_length: int | None,
+    dtype: str,
+) -> tuple[int, int]:
+    """Multi-GPU worker entry point (spawned in a fresh process).
+
+    Must be defined at module level for ``multiprocessing`` pickleability.
+    Sets ``CUDA_VISIBLE_DEVICES`` *before* any torch import.
+    """
+    import os as _os
+    _os.environ["CUDA_VISIBLE_DEVICES"] = gpu_ids_str
+    _os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+
+    import json as _json
+    from pathlib import Path as _Path
+
+    import pandas as _pd
+
+    # Only import torch-dependent code after CUDA_VISIBLE_DEVICES is set
+    from brainscope.routing import load_causal_lm as _load_causal_lm
+    from brainscope.routing import extract_text_routing as _extract_text_routing
+
+    manifest_chunk = _pd.read_json(manifest_chunk_json, orient="records")
+    tokenizer, model = _load_causal_lm(model_id, dtype=dtype, device_map="auto")
+
+    out = _Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    n_done = 0
+    n_skip = 0
+    for row in manifest_chunk.itertuples():
+        unit_id = str(getattr(row, id_column))
+        out_file = out / f"{unit_id}.routing.parquet"
+        if out_file.exists():
+            n_skip += 1
+            continue
+
+        text = getattr(row, text_column)
+        if _pd.isna(text) or not text:
+            continue
+
+        extra_meta = {}
+        if extra_meta_columns:
+            for col in extra_meta_columns:
+                val = getattr(row, col, None)
+                if val is not None and (not isinstance(val, float) or not _pd.isna(val)):
+                    extra_meta[col] = val
+
+        try:
+            df, _meta = _extract_text_routing(
+                tokenizer,
+                model,
+                text=text,
+                sample_id=unit_id,
+                extra_meta=extra_meta,
+                top_k=top_k,
+                max_length=max_length,
+            )
+            df.to_parquet(out_file, index=False)
+            n_done += 1
+        except Exception as exc:
+            print(f"[GPU {gpu_ids_str}] ERROR on {unit_id}: {exc}", flush=True)
+        finally:
+            # Help PyTorch release fragmented memory between units
+            import torch as _torch
+            _torch.cuda.empty_cache()
+
+    print(f"[GPU {gpu_ids_str}] Done: {n_done} units, Skipped: {n_skip} units", flush=True)
+    return n_done, n_skip
+
+
+def extract_routing_multi_gpu(
+    manifest_path: str | Path,
+    out_dir: str | Path,
+    model_id: str,
+    gpu_ids: list[int],
+    gpus_per_instance: int = 2,
+    id_column: str = "sample_id",
+    text_column: str = "text",
+    extra_meta_columns: list[str] | None = None,
+    limit: int | None = None,
+    top_k: int | None = None,
+    max_length: int | None = None,
+    dtype: str = "bfloat16",
+) -> Path:
+    """Multi-GPU token-level MoE routing extraction.
+
+    Splits the manifest into chunks, spawns one process per GPU group, and
+    writes per-sample routing parquet files to ``out_dir``. Existing files are
+    skipped so that the extraction is safe to resume.
+
+    Parameters
+    ----------
+    gpu_ids : list[int]
+        Ordered GPU device ids, e.g. ``[2, 3, 4, 5, 6, 7]``.
+    gpus_per_instance : int
+        Number of GPUs to allocate per model instance (default 2).
+    All other parameters are forwarded to :func:`extract_routing_from_manifest`.
+    """
+    import multiprocessing as _mp
+    import tempfile as _tempfile
+    import numpy as np
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    manifest = pd.read_parquet(manifest_path)
+    manifest = manifest[manifest[text_column].notna()].copy()
+    if limit is not None:
+        manifest = manifest.head(limit)
+
+    # Build GPU groups
+    gpu_pairs = []
+    for i in range(0, len(gpu_ids), gpus_per_instance):
+        pair = gpu_ids[i : i + gpus_per_instance]
+        if len(pair) == gpus_per_instance:
+            gpu_pairs.append(pair)
+
+    if not gpu_pairs:
+        raise ValueError(
+            f"Cannot form GPU groups from {gpu_ids} with {gpus_per_instance} GPU(s) per instance"
+        )
+
+    # Split manifest (preserve DataFrame type by splitting indices)
+    indices = np.array_split(np.arange(len(manifest)), len(gpu_pairs))
+    chunks = [manifest.iloc[idx] for idx in indices]
+
+    # Serialise chunks to temp JSON (more reliable than pickle for spawn)
+    temp_files = []
+    for i, chunk in enumerate(chunks):
+        tmp = _tempfile.NamedTemporaryFile(suffix=".json", delete=False, mode="w")
+        chunk.to_json(tmp.name, orient="records")
+        temp_files.append(tmp.name)
+
+    # Spawn workers
+    processes = []
+    for i, (gpu_pair, tmp_file) in enumerate(zip(gpu_pairs, temp_files)):
+        gpu_str = ",".join(str(g) for g in gpu_pair)
+        p = _mp.Process(
+            target=_routing_worker,
+            args=(
+                gpu_str,
+                tmp_file,
+                str(out),
+                model_id,
+                id_column,
+                text_column,
+                extra_meta_columns,
+                top_k,
+                max_length,
+                dtype,
+            ),
+            name=f"routing-worker-{i}",
+        )
+        p.start()
+        processes.append(p)
+        print(f"Started worker {i}: GPUs {gpu_str}, {len(chunks[i])} units")
+
+    # Wait for completion
+    for p in processes:
+        p.join()
+
+    # Cleanup temp files
+    for tmp in temp_files:
+        Path(tmp).unlink(missing_ok=True)
+
+    n_outputs = len(list(out.glob("*.routing.parquet")))
+    print(f"\nTotal routing files: {n_outputs}")
     return out

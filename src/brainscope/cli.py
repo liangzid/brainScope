@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from brainscope.miao2025 import write_inspection
-from brainscope.routing import extract_manifest_routing
+from brainscope.routing import extract_manifest_routing, extract_routing_multi_gpu
 from brainscope.associate_ratings import build_timepoint_prefix_features, run_situation_association
 from brainscope.expert_path import (
     build_expert_vectors,
@@ -41,6 +41,23 @@ def main() -> None:
     routing.add_argument("--top-k", type=int, default=None, help="Number of experts to save per token/layer.")
     routing.add_argument("--max-length", type=int, default=None, help="Optional tokenizer max length.")
     routing.add_argument("--dtype", default="bfloat16", help="Torch dtype name.")
+
+    bench_routing = sub.add_parser(
+        "extract-benchmark-routing",
+        help="Extract token-level MoE routing for benchmark narrative units (multi-GPU).",
+    )
+    bench_routing.add_argument("--manifest", required=True, help="Benchmark manifest parquet (e.g. manifest_annotated.parquet).")
+    bench_routing.add_argument("--out", required=True, help="Output directory for routing parquet files.")
+    bench_routing.add_argument("--model", required=True, help="Hugging Face model id.")
+    bench_routing.add_argument("--gpus", type=int, nargs="+", required=True, help="GPU device ids, e.g. 2 3 4 5 6 7.")
+    bench_routing.add_argument("--gpus-per-instance", type=int, default=2, help="GPUs per model instance (default 2).")
+    bench_routing.add_argument("--id-column", default="unit_id", help="Column for sample identifier.")
+    bench_routing.add_argument("--text-column", default="text", help="Column for input text.")
+    bench_routing.add_argument("--meta-columns", nargs="*", default=None, help="Extra columns to store in routing rows (e.g. source).")
+    bench_routing.add_argument("--limit", type=int, default=None, help="Optional number of samples for smoke tests.")
+    bench_routing.add_argument("--top-k", type=int, default=None, help="Number of experts to save per token/layer.")
+    bench_routing.add_argument("--max-length", type=int, default=None, help="Optional tokenizer max length.")
+    bench_routing.add_argument("--dtype", default="bfloat16", help="Torch dtype name.")
 
     assoc = sub.add_parser("associate-situation", help="Run initial situation-level routing-rating associations.")
     assoc.add_argument("--routing-dir", required=True)
@@ -90,6 +107,21 @@ def main() -> None:
             manifest_path=args.manifest,
             out_dir=args.out,
             model_id=args.model,
+            limit=args.limit,
+            top_k=args.top_k,
+            max_length=args.max_length,
+            dtype=args.dtype,
+        )}
+    elif args.cmd == "extract-benchmark-routing":
+        paths = {"routing_dir": extract_routing_multi_gpu(
+            manifest_path=args.manifest,
+            out_dir=args.out,
+            model_id=args.model,
+            gpu_ids=args.gpus,
+            gpus_per_instance=args.gpus_per_instance,
+            id_column=args.id_column,
+            text_column=args.text_column,
+            extra_meta_columns=args.meta_columns,
             limit=args.limit,
             top_k=args.top_k,
             max_length=args.max_length,
