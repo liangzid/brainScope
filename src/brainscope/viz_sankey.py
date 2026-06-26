@@ -1,284 +1,414 @@
-"""Static Sankey diagram: MoE brain regions as a full-page PDF.
+"""Community-block Sankey diagram — readable, colored, density-visible.
 
-Renders all 40 layers × 256 experts as community-colored bands,
-with co-occurrence flows between consecutive layers.
-Exports as vector PDF (Nature Communications format: 180×230mm).
+Design:
+- Each layer is a row of community blocks (not individual experts)
+- Block width = number of experts in that community at that layer
+- Flows between blocks = aggregated co-occurrence weight (thick ribbons)
+- Flow color = source community color (not gray)
+- Density visible via ribbon opacity/thickness
+- More vertical gap between layers
 """
 from __future__ import annotations
 
-import json, os, time
+import json, os
 from pathlib import Path
 
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.collections import LineCollection
-from matplotlib.patches import Rectangle, FancyBboxPatch
-import matplotlib.patheffects as pe
+from matplotlib.patches import Rectangle, Polygon
 
+# ── Config ──────────────────────────────────────────────────────────
 DATA_DIR = Path(os.path.expanduser("~/data_brainScope/atlas"))
 GRAPH_FILE = DATA_DIR / "brain_graph.json"
 COOC_FILE = DATA_DIR / "cooccurrence.npz"
 OUT_DIR = Path("outputs")
 OUT_PDF = OUT_DIR / "brain_regions_sankey.pdf"
-
-# Nature Communications: 180mm wide
-FIG_W = 180 / 25.4  # inches
-FIG_H = 230 / 25.4  # inches (~9 inches)
+OUT_PNG = OUT_DIR / "brain_regions_sankey.png"
 
 N_LAYERS = 40
 N_EXPERTS = 256
+N_TRANSITIONS = N_LAYERS - 1
+
+FIG_W = 297 / 25.4   # A4 width
+FIG_H = 420 / 25.4   # tall: fits 40 layers with generous gaps
+
+# 31-dimension color palette: sub-hues within 6 category families
+DIM_PALETTE = {
+    # social_cognition — warm reds
+    "social_presence":    "#E85D47",
+    "social_hierarchy":   "#D64045",
+    "cooperation":        "#F08B6E",
+    "conflict":           "#C4282D",
+    "ingroup_outgroup":   "#E07060",
+    # theory_of_mind — blues
+    "tom_overall":        "#357DED",
+    "tom_emotion":        "#5B9CF5",
+    "tom_deception":      "#1A5DC7",
+    # emotion — amber/golds
+    "valence":            "#F0C060",
+    "arousal":            "#E8A840",
+    "fear":               "#D4882C",
+    "anger":              "#E07030",
+    "joy":                "#F5D070",
+    "sadness":            "#C8A050",
+    "disgust":            "#B87828",
+    "surprise":           "#F0B850",
+    # moral_judgment — greens
+    "care_harm":          "#6BBF59",
+    "fairness":           "#5B8C5A",
+    "loyalty":            "#4A7A49",
+    "authority":          "#7EC87A",
+    "sanctity":           "#3D6B3C",
+    "liberty":            "#8FD48B",
+    # narrative_structure — purples
+    "narrative_complexity": "#9B6BFF",
+    "temporal_structure":   "#8B5CF6",
+    "dialogue_ratio":       "#7A4BE5",
+    "character_density":    "#A07AF5",
+    "causality":            "#6B3CD4",
+    # epistemic — slates
+    "factual_density":    "#6B7B8D",
+    "logical_reasoning":  "#7D8EA0",
+    "uncertainty":        "#5A6A7C",
+    "planning":           "#8E9FB0",
+}
+
+CAT_DIMS = {
+    "social_cognition":    ["social_presence","social_hierarchy","cooperation","conflict","ingroup_outgroup"],
+    "theory_of_mind":      ["tom_overall","tom_emotion","tom_deception"],
+    "emotion":             ["valence","arousal","fear","anger","joy","sadness","disgust","surprise"],
+    "moral_judgment":      ["care_harm","fairness","loyalty","authority","sanctity","liberty"],
+    "narrative_structure": ["narrative_complexity","temporal_structure","dialogue_ratio","character_density","causality"],
+    "epistemic":           ["factual_density","logical_reasoning","uncertainty","planning"],
+}
+
+CATS = list(CAT_DIMS.keys())
 
 
-def load_data():
+def fmt_dim(dim: str) -> str:
+    """Format dimension name: remove underscores, Title Case."""
+    return dim.replace("_", " ").title()
+
+plt.rcParams.update({
+    "text.usetex": False,
+    "font.family": "serif",
+    "font.serif": ["DejaVu Serif", "Times New Roman"],
+    "font.size": 9,
+    "axes.titlesize": 11,
+    "figure.dpi": 150,
+    "savefig.dpi": 600,
+    "savefig.bbox": "tight",
+    "savefig.pad_inches": 0.3,
+    "pdf.fonttype": 42,
+    "pdf.use14corefonts": False,
+})
+
+
+def load():
     with open(GRAPH_FILE) as f:
         graph = json.load(f)
-    cooc_data = np.load(COOC_FILE)
-    return graph, cooc_data
+    cooc = np.load(COOC_FILE)["global"]
+    return graph, cooc
 
 
-def sort_nodes_by_community(nodes_per_layer, cat_order):
-    """Sort nodes within each layer: primary by community, secondary by category."""
-    sorted_nodes = []
-    for L, layer_nodes in enumerate(nodes_per_layer):
-        # Sort: first by pcat (category), then by pcomm
-        sorted_layer = sorted(layer_nodes, key=lambda n: (
-            cat_order.index(n["pcat"]) if n["pcat"] in cat_order else 99,
-            n["pcomm"],
-        ))
-        sorted_nodes.append(sorted_layer)
-    return sorted_nodes
-
-
-def build_sankey(sorted_nodes, global_cooc, cat_order, cat_colors, min_edge_pct=95):
-    """Build Sankey layout: node positions and edge bundles.
+def build_community_blocks(graph):
+    """Group experts into community blocks per layer.
 
     Returns:
-        node_ys: list of arrays, each shape (256,) — y position of each expert in each layer
-        edges: list of (x0, y0, x1, y1, weight, color) tuples
+        blocks: list of per-layer block dicts [{cat, start_x, end_x, n_experts, color, members}]
+        expert_block: (N_LAYERS, N_EXPERTS) int — which block each expert belongs to
     """
-    n_cats = len(cat_order)
-    node_ys = []
+    nodes = graph["nodes"]
+    blocks_per_layer = []
+    expert_block = np.full((N_LAYERS, N_EXPERTS), -1, dtype=np.int32)
 
-    # Compute node y-positions (normalized 0-1 within each layer)
-    for L, layer_nodes in enumerate(sorted_nodes):
-        # Simple: stack nodes evenly
-        ys = np.linspace(0.02, 0.98, N_EXPERTS)
-        # Invert so layer 0 is at top
-        node_ys.append(ys[::-1])
+    for L, ln in enumerate(nodes):
+        # Sort by community
+        sl = sorted(ln, key=lambda n: (
+            CATS.index(n["pcat"]) if n["pcat"] in CATS else 99,
+            n["pcomm"],
+        ))
+        # Group consecutive experts with same community
+        blocks = []
+        current_cat = None
+        current_comm = None
+        start_ei = 0
 
-    # Build node position lookup: (layer, expert) → y
-    expert_to_y = [{} for _ in range(N_LAYERS)]
-    for L, layer_nodes in enumerate(sorted_nodes):
-        for i, node in enumerate(layer_nodes):
-            expert_to_y[L][node["e"]] = node_ys[L][i]
-
-    # Compute edge threshold
-    all_weights = global_cooc[global_cooc > 0]
-    threshold = np.percentile(all_weights, min_edge_pct) if len(all_weights) > 0 else 1
-    print(f"  Edge threshold (p{min_edge_pct}): {threshold:.0f}")
-
-    # Build edges with colors
-    edges = []
-    for L in range(N_LAYERS - 1):
-        mat = global_cooc[L]
-        rows, cols = np.where(mat >= threshold)
-        for i, j in zip(rows, cols):
-            i, j = int(i), int(j)
-            weight = float(mat[i, j])
-            y0 = expert_to_y[L].get(i)
-            y1 = expert_to_y[L + 1].get(j)
-            if y0 is None or y1 is None:
-                continue
-
-            # Color: interpolate between source and target node colors
-            src_node = sorted_nodes[L][list(expert_to_y[L].values()).index(y0)] if i in expert_to_y[L] else None
-            tgt_node = sorted_nodes[L + 1][list(expert_to_y[L + 1].values()).index(y1)] if j in expert_to_y[L + 1] else None
-            src_color = cat_colors.get(src_node["pcat"], "#888888") if src_node else "#888888"
-            tgt_color = cat_colors.get(tgt_node["pcat"], "#888888") if tgt_node else "#888888"
-
-            edges.append((L, y0, L + 1, y1, weight, src_color))
-
-    return node_ys, edges
-
-
-def hex_to_rgb(hex_color):
-    h = hex_color.lstrip("#")
-    return tuple(int(h[i:i+2], 16) / 255.0 for i in (0, 2, 4))
-
-
-def draw_sankey(ax, sorted_nodes, node_ys, edges, cat_order, cat_colors):
-    """Draw the Sankey diagram on the given axes."""
-    n_layers = len(sorted_nodes)
-
-    # ── Draw edges first (behind nodes) ──────────────────────────
-    print("  Drawing edges...")
-    max_weight = max(e[4] for e in edges) if edges else 1.0
-    x_positions = np.linspace(0.05, 0.95, n_layers)
-
-    # Sort edges by weight so strongest are drawn last (on top)
-    edges_sorted = sorted(edges, key=lambda e: e[4])
-
-    # Draw in batches for performance
-    batch_size = 50000
-    for batch_start in range(0, len(edges_sorted), batch_size):
-        batch = edges_sorted[batch_start:batch_start + batch_size]
-        segments = []
-        colors = []
-        alphas = []
-
-        for L, y0, L1, y1, weight, color in batch:
-            x0 = x_positions[L]
-            x1 = x_positions[L1]
-            # Bezier control points for curved flow
-            cx = (x0 + x1) / 2
-            # Generate bezier curve
-            t = np.linspace(0, 1, 20)
-            bx = (1-t)**3 * x0 + 3*(1-t)**2*t * cx + 3*(1-t)*t**2 * cx + t**3 * x1
-            by = (1-t)**3 * y0 + 3*(1-t)**2*t * y0 + 3*(1-t)*t**2 * y1 + t**3 * y1
-            points = np.column_stack([bx, by])
-            segments.append(points)
-
-            rgb = hex_to_rgb(color)
-            colors.append(rgb)
-            # Alpha: proportional to log(weight), normalized
-            alpha = np.log1p(weight) / np.log1p(max_weight)
-            alpha = 0.02 + alpha * 0.15  # very subtle
-            alphas.append(alpha)
-
-        if segments:
-            lc = LineCollection(segments, colors=colors, alpha=0.3, linewidths=0.3)
-            ax.add_collection(lc)
-
-    # ── Draw node strips (category-colored bands) ────────────────
-    print("  Drawing nodes...")
-    node_width = 0.8 * (x_positions[1] - x_positions[0]) / 2 if n_layers > 1 else 0.005
-
-    for L, layer_nodes in enumerate(sorted_nodes):
-        x = x_positions[L]
-        ys = node_ys[L]
-        dy = (ys.max() - ys.min()) / max(len(ys) - 1, 1) * 0.5 if len(ys) > 1 else 0.002
-
-        for i, node in enumerate(layer_nodes):
-            y = ys[i]
+        for ei, node in enumerate(sl):
             cat = node["pcat"]
-            color = cat_colors.get(cat, "#888888")
+            comm = node["pcomm"]
+            if cat != current_cat or comm != current_comm:
+                if current_cat is not None:
+                    pdim = sl[start_ei].get("pdim", current_cat)
+                    blocks.append({
+                        "cat": current_cat,
+                        "comm": current_comm,
+                        "pdim": pdim,
+                        "start_ei": start_ei,
+                        "end_ei": ei,
+                        "n": ei - start_ei,
+                        "color": DIM_PALETTE.get(pdim, "#888"),
+                    })
+                current_cat = cat
+                current_comm = comm
+                start_ei = ei
+            expert_block[L, node["e"]] = len(blocks)
 
-            # Draw tiny rectangle
-            rect = Rectangle(
-                (x - node_width / 2, y - dy),
-                node_width, dy * 2,
-                facecolor=color,
-                edgecolor="none",
-                alpha=0.7,
-                linewidth=0,
-            )
+        # Last block
+        if current_cat is not None:
+            pdim = sl[start_ei].get("pdim", current_cat)
+            blocks.append({
+                "cat": current_cat,
+                "comm": current_comm,
+                "pdim": pdim,
+                "start_ei": start_ei,
+                "end_ei": N_EXPERTS,
+                "n": N_EXPERTS - start_ei,
+                "color": DIM_PALETTE.get(pdim, "#888"),
+            })
+
+        # Assign expert_block indices
+        for bi, blk in enumerate(blocks):
+            for ei in range(blk["start_ei"], blk["end_ei"]):
+                eid = sl[ei]["e"]
+                expert_block[L, eid] = bi
+
+        blocks_per_layer.append(blocks)
+
+    return blocks_per_layer, expert_block
+
+
+def compute_block_flows(blocks_per_layer, expert_block, cooc):
+    """Compute aggregated flow weights between community blocks.
+
+    Returns:
+        flows: list of (L, from_block_idx, to_block_idx, weight, color)
+    """
+    flows = []
+    all_w = cooc[cooc > 0]
+    max_w = all_w.max()
+
+    for L in range(N_TRANSITIONS):
+        mat = cooc[L]
+        n_from = len(blocks_per_layer[L])
+        n_to = len(blocks_per_layer[L + 1])
+
+        # Aggregate: flow[from_blk, to_blk] = sum of cooc
+        flow_mat = np.zeros((n_from, n_to), dtype=np.float64)
+        rows, cols = np.where(mat > 0)
+        for idx in range(len(rows)):
+            i, j = int(rows[idx]), int(cols[idx])
+            fb = expert_block[L, i]
+            tb = expert_block[L + 1, j]
+            if fb >= 0 and tb >= 0:
+                flow_mat[fb, tb] += float(mat[i, j])
+
+        # Convert to normalized weights, filter weak flows
+        flow_max = flow_mat.max()
+        if flow_max == 0:
+            continue
+        for fi in range(n_from):
+            for ti in range(n_to):
+                w = flow_mat[fi, ti]
+                if w > flow_max * 0.05:  # filter: at least 5% of max flow in this transition
+                    norm_w = np.log1p(w) / np.log1p(max_w)
+                    color = blocks_per_layer[L][fi]["color"]
+                    flows.append((L, fi, ti, float(norm_w), color))
+
+    return flows
+
+
+def draw_sankey(fig, ax, blocks_per_layer, flows, graph):
+    """Draw community-block Sankey."""
+    n_layers = len(blocks_per_layer)
+    ew_per_expert = 0.90 / N_EXPERTS  # width per expert in axes coords
+    # Wide layer gaps for readability
+    y_top = 0.80  # Sankey starts below 6-row legend (legend at 0.835–0.985)
+    y_bot = 0.03
+    block_height = 0.0025
+    layer_gap = (y_top - y_bot - n_layers * block_height) / (n_layers - 1)
+    print(f"  gap={layer_gap:.4f}, block_h={block_height:.4f}")
+
+    ys = []
+    y = y_top
+    for L in range(n_layers):
+        ys.append(y)
+        y -= block_height + layer_gap
+    ys = np.array(ys)
+
+    # ── 1. Draw flows (thick colored ribbons between blocks) ───────
+    print(f"  Drawing {len(flows)} block-to-block flows...")
+    max_flow = max(f[3] for f in flows) if flows else 1.0
+
+    # Sort by weight so strongest flows draw on top
+    flows_sorted = sorted(flows, key=lambda f: f[3])
+
+    for L, fi, ti, weight, color in flows_sorted:
+        blk_from = blocks_per_layer[L][fi]
+        blk_to = blocks_per_layer[L + 1][ti]
+
+        # Block center X positions
+        cx_from = 0.05 + (blk_from["start_ei"] + blk_from["end_ei"]) / 2 * ew_per_expert
+        cx_to = 0.05 + (blk_to["start_ei"] + blk_to["end_ei"]) / 2 * ew_per_expert
+
+        # Block widths
+        w_from = blk_from["n"] * ew_per_expert
+        w_to = blk_to["n"] * ew_per_expert
+
+        y_from = ys[L]
+        y_to = ys[L + 1]
+
+        # Normalized weight → ribbon thickness + opacity (热度)
+        alpha = 0.03 + weight * 0.25  # very high transparency, density speaks
+        # thickness not used — ribbon fills the trapezoid area
+
+        # Smooth bezier ribbon connecting source block → target block
+        # Build path: left bezier (top→bottom) then right bezier (bottom→top)
+        n_curve_pts = 120  # ultra-smooth bezier curves
+        t = np.linspace(0, 1, n_curve_pts)
+
+        # Source block bottom edge, target block top edge
+        y_from_bot = y_from - block_height / 2  # bottom of source block
+        y_to_top = y_to + block_height / 2      # top of target block
+
+        l0 = cx_from - w_from / 2
+        r0 = cx_from + w_from / 2
+        l1 = cx_to - w_to / 2
+        r1 = cx_to + w_to / 2
+
+        # Control points: bulge outward proportionally to horizontal distance
+        cy_mid = (y_from_bot + y_to_top) / 2
+        bulge = 0.15 * abs(cx_to - cx_from)  # gentler curve, less bulging
+        if cx_to > cx_from:
+            cp_left = ((l0 + l1) / 2 - bulge, cy_mid)
+            cp_right = ((r0 + r1) / 2 + bulge, cy_mid)
+        else:
+            cp_left = ((l0 + l1) / 2 + bulge, cy_mid)
+            cp_right = ((r0 + r1) / 2 - bulge, cy_mid)
+
+        # Left bezier: (l0, y_from_bot) → cp_left → (l1, y_to_top)
+        mt = 1 - t
+        left_x = mt**3 * l0 + 3 * mt**2 * t * cp_left[0] + 3 * mt * t**2 * cp_left[0] + t**3 * l1
+        left_y = mt**3 * y_from_bot + 3 * mt**2 * t * cp_left[1] + 3 * mt * t**2 * cp_left[1] + t**3 * y_to_top
+
+        # Right bezier: (r0, y_from_bot) → cp_right → (r1, y_to_top)
+        right_x = mt**3 * r0 + 3 * mt**2 * t * cp_right[0] + 3 * mt * t**2 * cp_right[0] + t**3 * r1
+        right_y = mt**3 * y_from_bot + 3 * mt**2 * t * cp_right[1] + 3 * mt * t**2 * cp_right[1] + t**3 * y_to_top
+
+        # Build closed path: left curve top→bottom, then right curve bottom→top
+        vertices = []
+        for i in range(n_curve_pts):
+            vertices.append((left_x[i], left_y[i]))
+        for i in range(n_curve_pts - 1, -1, -1):
+            vertices.append((right_x[i], right_y[i]))
+
+        ribbon = Polygon(vertices, facecolor=color, edgecolor="none",
+                         alpha=alpha, linewidth=0)
+        ax.add_patch(ribbon)
+
+    # ── 2. Draw community blocks with mosaic (vector scatter) ─────
+    print("  Drawing community blocks (mosaic)...")
+    xs_all = []
+    ys_all = []
+    cs_all = []
+    for L, blocks in enumerate(blocks_per_layer):
+        y = ys[L]
+        for blk in blocks:
+            x0 = 0.05 + blk["start_ei"] * ew_per_expert
+            x1 = 0.05 + blk["end_ei"] * ew_per_expert
+            w = x1 - x0
+
+            for ei in range(blk["start_ei"], blk["end_ei"]):
+                ex = 0.05 + ei * ew_per_expert + ew_per_expert / 2
+                xs_all.append(ex)
+                ys_all.append(y)
+                cs_all.append(blk["color"])
+
+            # Block border (subtle)
+            rect = Rectangle((x0, y - block_height * 0.6), w, block_height * 1.2,
+                              facecolor="none", edgecolor=blk["color"],
+                              linewidth=0.4, alpha=0.55)
             ax.add_patch(rect)
 
-            # Negative correlation marker (thin black border)
-            if node.get("neg", False):
-                rect = Rectangle(
-                    (x - node_width / 2, y - dy),
-                    node_width, dy * 2,
-                    facecolor="none",
-                    edgecolor="black",
-                    alpha=0.5,
-                    linewidth=0.3,
-                )
-                ax.add_patch(rect)
+    # Single scatter call = vector markers in PDF
+    sz = (ew_per_expert * 1.2 * 72) ** 2  # marker size in points^2
+    ax.scatter(xs_all, ys_all, c=cs_all, s=sz, marker='o',
+               edgecolors='none', alpha=0.7, linewidths=0, rasterized=False)
 
-    # ── Category labels ──────────────────────────────────────────
-    # Left side
-    for i, cat in enumerate(cat_order):
-        y = 0.98 - i * 0.16
-        ax.text(
-            -0.01, y, cat.replace("_", "\n"),
-            transform=ax.transAxes,
-            ha="right", va="center",
-            fontsize=5, fontweight="bold",
-            color=cat_colors[cat],
-        )
-
-    # Right side
-    for i, cat in enumerate(cat_order):
-        y = 0.98 - i * 0.16
-        ax.text(
-            1.01, y, cat.replace("_", "\n"),
-            transform=ax.transAxes,
-            ha="left", va="center",
-            fontsize=5, fontweight="bold",
-            color=cat_colors[cat],
-        )
-
-    # ── Layer labels ─────────────────────────────────────────────
+    # ── 3. Labels ──────────────────────────────────────────────────
     for L in range(0, n_layers, 5):
-        x = x_positions[L]
-        ax.text(x, 1.01, f"L{L:02d}", transform=ax.transAxes,
-                ha="center", va="bottom", fontsize=4, color="gray")
+        ax.text(0.043, ys[L], f"L{L:02d}", fontsize=6, va="center", ha="right",
+                color="#555", fontweight="bold")
 
-    # ── Legend ───────────────────────────────────────────────────
-    legend_y = 0.5
-    for i, cat in enumerate(cat_order):
-        y = legend_y - i * 0.06
-        ax.add_patch(Rectangle(
-            (1.05, y - 0.01), 0.02, 0.02,
-            transform=ax.transAxes,
-            facecolor=cat_colors[cat],
-            edgecolor="none",
-        ))
-        ax.text(1.08, y, cat.replace("_", " "), transform=ax.transAxes,
-                fontsize=4, va="center")
+    # ── 31-dimension legend: one row per category ────────────────
+    legend_y_start = 0.985
+    row_h = 0.025
+    legend_x_cat = 0.06    # category label x
+    legend_x_dim = 0.155   # first dim block x
+    dim_spacing = 0.100
+
+    for cat_idx, cat in enumerate(CATS):
+        py = legend_y_start - cat_idx * row_h
+        dims = CAT_DIMS[cat]
+
+        # Category label
+        ax.text(legend_x_cat, py, fmt_dim(cat),
+                fontsize=6.5, va="center", ha="left",
+                color="#555", fontweight="bold",
+                transform=ax.transAxes)
+
+        # Dimension color blocks in a row
+        for di, dim in enumerate(dims):
+            px = legend_x_dim + di * dim_spacing
+            color = DIM_PALETTE.get(dim, "#888")
+            ax.add_patch(Rectangle((px, py - 0.005), 0.016, 0.010,
+                                   transform=ax.transAxes,
+                                   facecolor=color, edgecolor="none", alpha=0.9))
+            ax.text(px + 0.020, py, fmt_dim(dim),
+                    fontsize=5.5, va="center", ha="left",
+                    color="#555", transform=ax.transAxes)
+
+    n_comms = graph["metadata"]["n_communities"]
+    ax.set_title(
+        f"MoE Expert Routing Brain Regions  —  "
+        f"Qwen3.6\u201135B\u2011A3B  (40 layers × 256 experts, "
+        f"{n_comms} communities, {len(flows):,} block-to-block flows)",
+        fontsize=12, fontweight="bold", pad=14,
+    )
 
 
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("Loading data...")
-    graph, cooc_data = load_data()
-    metadata = graph["metadata"]
-    nodes_per_layer = graph["nodes"]
-    global_cooc = cooc_data["global"]
+    print("Loading...")
+    graph, cooc = load()
+    blocks_per_layer, expert_block = build_community_blocks(graph)
 
-    cat_order = metadata["categories"]
-    cat_colors = metadata["category_colors"]
+    n_blocks_total = sum(len(b) for b in blocks_per_layer)
+    print(f"  {n_blocks_total} community blocks across {N_LAYERS} layers")
 
-    # Sort nodes
-    print("Sorting nodes...")
-    sorted_nodes = sort_nodes_by_community(nodes_per_layer, cat_order)
+    flows = compute_block_flows(blocks_per_layer, expert_block, cooc)
+    print(f"  {len(flows)} block-to-block flows")
 
-    # Build Sankey layout
-    print("Building Sankey layout...")
-    node_ys, edges = build_sankey(
-        sorted_nodes, global_cooc, cat_order, cat_colors,
-        min_edge_pct=99.0,  # Only show top 1% strongest edges for readability
-    )
-    print(f"  Edges: {len(edges)}")
-
-    # Draw
     print("Rendering...")
-    fig, ax = plt.subplots(figsize=(FIG_W, FIG_H))
-    ax.set_xlim(-0.02, 1.15)
-    ax.set_ylim(0, 1)
+    fig, ax = plt.subplots(figsize=(FIG_W, FIG_H), facecolor="white")
+    ax.set_xlim(0.04, 0.96)
+    ax.set_ylim(0.03, 0.97)
     ax.axis("off")
-    ax.set_aspect("equal")
+    ax.set_facecolor("#FCFCFC")
 
-    draw_sankey(ax, sorted_nodes, node_ys, edges, cat_order, cat_colors)
+    draw_sankey(fig, ax, blocks_per_layer, flows, graph)
 
-    # Title
-    fig.suptitle(
-        "MoE Expert Routing Brain Regions\nQwen3.6-35B-A3B — 40 layers × 256 experts",
-        fontsize=8, fontweight="bold", y=0.98,
-    )
-
-    # Save
     print(f"Saving {OUT_PDF}...")
-    fig.savefig(OUT_PDF, dpi=300, bbox_inches="tight", pad_inches=0.2,
-                facecolor="white", edgecolor="none")
+    fig.savefig(OUT_PDF, dpi=600, facecolor="white", edgecolor="none")
+    fig.savefig(OUT_PNG, dpi=300, facecolor="white", edgecolor="none")
     plt.close(fig)
 
     size_mb = OUT_PDF.stat().st_size / 1024 / 1024
-    print(f"Done: {size_mb:.1f} MB")
+    print(f"Done: {OUT_PDF} ({size_mb:.1f} MB PDF)")
+    print(f"      {OUT_PNG}")
 
 
 if __name__ == "__main__":
