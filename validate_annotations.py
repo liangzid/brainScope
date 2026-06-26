@@ -3,7 +3,7 @@
 
 Validates DeepSeek-V4-Flash's 29-dimension cognitive annotations:
   D1 — Miao2025 LLM-human correlations (raw, partial, per-narrative meta)
-  D2 — Convergent/discriminant validity (29×29 & 6×6 correlation structure)
+  D2 — Convergent/discriminant validity (31-dimension correlation structure)
   D3 — Face validity (top/bottom excerpt inspection)
   D4 — Cluster coherence (within/between similarity, silhouette)
 
@@ -79,7 +79,7 @@ TAXONOMY: dict[str, list[str]] = {
         "uncertainty", "planning",
     ],
 }
-ALL_29_DIMS = [dim for dims in TAXONOMY.values() for dim in dims]
+ALL_DIMS = [dim for dims in TAXONOMY.values() for dim in dims]
 CATEGORY_ORDER = list(TAXONOMY.keys())
 
 CATEGORY_COLORS = {
@@ -287,10 +287,10 @@ def compute_scatter_data(df: pd.DataFrame) -> pd.DataFrame:
 # ──────────────────────────────────────────────────────────────────────
 
 def full_29x29_corr(bench_df: pd.DataFrame) -> pd.DataFrame:
-    """29×29 Pearson correlation matrix from benchmark (n=9,388)."""
-    available_dims = [d for d in ALL_29_DIMS if d in bench_df.columns]
+    """31-dimension Pearson correlation matrix from benchmark (n=9,388)."""
+    available_dims = [d for d in ALL_DIMS if d in bench_df.columns]
     sub = bench_df[available_dims].dropna()
-    print(f"  29×29 corr: {len(sub)} units, {len(available_dims)} dims")
+    print(f"  corr matrix: {len(sub)} units, {len(available_dims)} dims")
     corr = sub.corr()
     return corr
 
@@ -339,7 +339,7 @@ def block_average_6x6(corr_matrix: pd.DataFrame) -> pd.DataFrame:
 def face_validity(bench_df: pd.DataFrame, n: int = 3) -> pd.DataFrame:
     """Top-n and bottom-n text excerpts per dimension."""
     rows = []
-    for dim in ALL_29_DIMS:
+    for dim in ALL_DIMS:
         if dim not in bench_df.columns:
             continue
         sub = bench_df[["text", dim]].dropna()
@@ -439,7 +439,7 @@ def silhouette_scores(bench_df: pd.DataFrame) -> pd.DataFrame:
     from sklearn.metrics import silhouette_score as sil
 
     # Build feature matrix from 29 dims
-    available_dims = [d for d in ALL_29_DIMS if d in bench_df.columns]
+    available_dims = [d for d in ALL_DIMS if d in bench_df.columns]
     X = bench_df[available_dims].dropna().values
     idx_valid = bench_df[available_dims].dropna().index
 

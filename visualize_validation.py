@@ -34,8 +34,8 @@ CAT_COLORS = {
     "Social": "#E41A1C", "ToM": "#377EB8", "Emotion": "#4DAF4A",
     "Moral": "#984EA3", "Narrative": "#FF7F00", "Epistemic": "#A65628",
 }
-NARRATIVE_COLORS = ["#1f77b4","#ff7f0e","#2ca02c","#d62728",
-                    "#9467bd","#8c564b","#e377c2","#7f7f7f"]
+NARRATIVE_COLORS = ["#1b9e77", "#d95f02", "#7570b3", "#e7298a",
+                    "#66a61e", "#e6ab02", "#a6761d", "#666666"]
 
 TAXONOMY: dict[str, list[str]] = {
     "Social": ["social_presence","social_hierarchy","conflict","cooperation","ingroup_outgroup"],
@@ -47,15 +47,27 @@ TAXONOMY: dict[str, list[str]] = {
 }
 
 plt.rcParams.update({
-    "font.family": "sans-serif",
-    "font.size": 9,
-    "axes.titlesize": 10,
-    "axes.labelsize": 9,
+    "font.family": "serif",
+    "font.serif": ["Liberation Serif", "DejaVu Serif", "Times New Roman"],
+    "font.size": 10,
+    "axes.titlesize": 11,
+    "axes.labelsize": 10,
     "figure.dpi": 150,
     "savefig.dpi": 300,
     "savefig.bbox": "tight",
-    "savefig.pad_inches": 0.05,
+    "savefig.pad_inches": 0.08,
 })
+
+# Use seaborn style if available for publication-quality aesthetics
+try:
+    import seaborn as _sns
+    _sns.set_style("whitegrid")
+    _sns.set_context("paper", font_scale=1.0)
+except ImportError:
+    try:
+        plt.style.use("seaborn-v0_8-whitegrid")
+    except Exception:
+        pass  # fall through to matplotlib defaults
 
 # ── Helpers ──────────────────────────────────────────────────────────
 
@@ -169,7 +181,7 @@ def fig_forest(llm_dim: str = "social_presence", target: str = "mean_social",
 
 def fig_d1_combined(llm_dim: str = "social_presence", human_dim: str = "mean_social",
                     output_name: str = "fig_d1_combined.pdf"):
-    """Combined scatter + forest in one 2-panel figure."""
+    """Combined scatter + forest in one 2-panel figure (publication quality)."""
     # Load data
     scatter_df = _load_csv("miao_scatter_data.csv")
     corr_df = _load_csv("miao_correlations.csv")
@@ -177,43 +189,58 @@ def fig_d1_combined(llm_dim: str = "social_presence", human_dim: str = "mean_soc
 
     row = corr_df[(corr_df["dimension"] == llm_dim) & (corr_df["target"] == human_dim)]
     partial_r = row["partial_r"].values[0] if len(row) else 0.0
+    raw_r = row["raw_r"].values[0] if len(row) else 0.0
 
     meta_sub = meta_df[(meta_df["dimension"] == llm_dim) & (meta_df["target"] == human_dim)]
     meta_r = meta_sub["meta_r"].values[0] if len(meta_sub) else 0.0
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8, 3.8),
-                                    gridspec_kw={"width_ratios": [1.1, 0.9]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.5, 4.0),
+                                    gridspec_kw={"width_ratios": [1.15, 0.85]})
 
-    # ── Panel A: Scatter ──
+    # ═══════════════════════════════════════════════════════════════
+    # Panel A: Scatter
+    # ═══════════════════════════════════════════════════════════════
     narratives = sorted(scatter_df["narrative"].unique())
     for i, nar in enumerate(narratives):
         sub = scatter_df[scatter_df["narrative"] == nar]
-        ax1.scatter(sub[llm_dim], sub[human_dim], c=NARRATIVE_COLORS[i],
-                    s=22, edgecolors="white", linewidth=0.3, zorder=3,
+        ax1.scatter(sub[llm_dim], sub[human_dim],
+                    c=NARRATIVE_COLORS[i], s=38, edgecolors="white",
+                    linewidth=0.6, zorder=3, alpha=0.85,
                     label=f"Narrative {int(nar)}")
 
+    # Regression line
     mask = scatter_df[llm_dim].notna() & scatter_df[human_dim].notna()
     x, y = scatter_df.loc[mask, llm_dim].values, scatter_df.loc[mask, human_dim].values
     slope, intercept = np.polyfit(x, y, 1)
     xs = np.linspace(x.min() - 5, x.max() + 5, 100)
-    ax1.plot(xs, slope * xs + intercept, "k-", linewidth=1.0, zorder=2)
-    ax1.plot([0, 100], [0, 100], "k--", linewidth=0.5, alpha=0.35, zorder=1)
+    ax1.plot(xs, slope * xs + intercept, color="#222222", linewidth=1.4, zorder=2)
 
-    ax1.set_xlabel(f"LLM {llm_dim.replace('_',' ')}")
-    ax1.set_ylabel(f"Human {human_dim.replace('_',' ')}")
+    # Identity line
+    ax1.plot([0, 100], [0, 100], color="#888888", linewidth=0.7,
+             linestyle=(0, (6, 4)), alpha=0.5, zorder=1)
+
+    ax1.set_xlabel(f"LLM {llm_dim.replace('_',' ')}", fontsize=10)
+    ax1.set_ylabel(f"Human {human_dim.replace('_',' ')}", fontsize=10)
     ax1.set_xlim(-2, 102)
     ax1.set_ylim(-2, 102)
-    ax1.text(0.03, 0.97, f"partial $r$ = {partial_r:+.3f}",
-             transform=ax1.transAxes, va="top", fontsize=8,
-             bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="grey", alpha=0.8))
-    ax1.legend(fontsize=5.5, loc="lower right", ncol=2, framealpha=0.7)
-    ax1.set_title("a", loc="left", fontweight="bold", fontsize=10)
 
-    # ── Panel B: Forest ──
+    # Statistics annotation (partial r only)
+    ax1.text(0.03, 0.97, f"partial $r$ = {partial_r:+.3f}",
+             transform=ax1.transAxes, va="top", fontsize=8.5,
+             bbox=dict(boxstyle="round,pad=0.4", fc="white",
+                       ec="#cccccc", alpha=0.9))
+
+    ax1.legend(fontsize=6, loc="lower right", ncol=2,
+               framealpha=0.85, edgecolor="#dddddd")
+    # Panel label
+    ax1.text(-0.08, 1.02, "a", transform=ax1.transAxes,
+             fontsize=13, fontweight="bold", va="bottom", ha="left")
+
+    # ═══════════════════════════════════════════════════════════════
+    # Panel B: Forest
+    # ═══════════════════════════════════════════════════════════════
     nar_list = sorted(meta_sub["narrative"].unique())
-    rs_vals = []
-    lo_vals = []
-    hi_vals = []
+    rs_vals, lo_vals, hi_vals = [], [], []
     for nar in nar_list:
         r_row = meta_sub[meta_sub["narrative"] == nar]
         rs_vals.append(r_row["r"].values[0])
@@ -221,26 +248,71 @@ def fig_d1_combined(llm_dim: str = "social_presence", human_dim: str = "mean_soc
         hi_vals.append(r_row["ci_upper"].values[0])
 
     y_positions = list(range(len(nar_list), 0, -1))
+
+    # CI shaded bands behind the error bars
+    for i, (r_v, lo, hi) in enumerate(zip(rs_vals, lo_vals, hi_vals)):
+        ax2.fill_betweenx([y_positions[i] - 0.28, y_positions[i] + 0.28],
+                           lo, hi, color=NARRATIVE_COLORS[i], alpha=0.12,
+                           zorder=1)
+
+    # Error bars + point estimates
     for i, (r_v, lo, hi) in enumerate(zip(rs_vals, lo_vals, hi_vals)):
         ax2.errorbar(r_v, y_positions[i], xerr=[[r_v - lo], [hi - r_v]],
-                     fmt="o", color=NARRATIVE_COLORS[i], capsize=3, markersize=5,
-                     elinewidth=1.2, markeredgewidth=0.5, markeredgecolor="white")
+                     fmt="o", color=NARRATIVE_COLORS[i], capsize=4,
+                     markersize=7, elinewidth=1.8, markeredgewidth=0.8,
+                     markeredgecolor="white", zorder=3)
 
-    ax2.plot(meta_r, 0, "D", color="black", markersize=7, zorder=5)
-    ax2.axhline(0.5, color="grey", linewidth=0.5, linestyle="--", alpha=0.4)
-    ax2.axvline(0, color="grey", linewidth=0.6, linestyle="-", alpha=0.35)
+    # Right-aligned r values (tight to plot)
+    for i, r_v in enumerate(rs_vals):
+        ax2.text(0.98, y_positions[i], f"{r_v:+.3f}",
+                 va="center", fontsize=7.5, fontfamily="monospace",
+                 transform=ax2.get_yaxis_transform(),
+                 color="#444444", ha="left")
+
+    # Meta-analytic diamond
+    diamond_hw = 0.3
+    diamond_verts = [
+        (meta_r, 0),
+        (meta_r + diamond_hw, 0.22),
+        (meta_r, 0.44),
+        (meta_r - diamond_hw, 0.22),
+    ]
+    diamond = plt.Polygon(diamond_verts, facecolor="#333333",
+                          edgecolor="#111111", linewidth=0.8, zorder=5)
+    ax2.add_patch(diamond)
+
+    # Reference lines
+    ax2.axhline(0.5, color="#cccccc", linewidth=0.6, linestyle="--",
+                alpha=0.7)
+    ax2.axvline(0, color="#666666", linewidth=1.0, linestyle="-",
+                alpha=0.5, zorder=0)
 
     ax2.set_yticks(y_positions)
-    ax2.set_yticklabels([f"Narrative {int(n)}" for n in nar_list], fontsize=7)
-    ax2.set_xlabel("Pearson $r$")
-    ax2.set_title("b", loc="left", fontweight="bold", fontsize=10)
+    ax2.set_yticklabels([f"Narrative {int(n)}" for n in nar_list],
+                        fontsize=8)
+    ax2.set_xlabel("Pearson $r$", fontsize=10)
+    ax2.set_ylim(-0.6, len(nar_list) + 0.55)
 
-    # Meta annotation
+    # Meta stats annotation (top-left to avoid diamond collision)
     meta_p = meta_sub["meta_p"].values[0] if len(meta_sub) else 0.0
-    p_str = f"p = {meta_p:.4f}" if meta_p >= 0.001 else "p < 0.001"
-    ax2.text(0.95, 0.05, f"meta $r$ = {meta_r:+.3f}\n{p_str}",
-             transform=ax2.transAxes, ha="right", va="bottom", fontsize=7.5,
-             bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="grey", alpha=0.8))
+    if meta_p < 0.001:
+        p_str = "$p$ < 0.001"
+    elif meta_p < 0.01:
+        p_str = f"$p$ = {meta_p:.4f}"
+    elif meta_p < 0.05:
+        p_str = f"$p$ = {meta_p:.4f}"
+    else:
+        p_str = f"$p$ = {meta_p:.3f}"
+    meta_text = f"Meta-analytic $r$ = {meta_r:+.3f}\n{p_str}"
+    ax2.text(0.04, 0.96, meta_text,
+             transform=ax2.transAxes, ha="left", va="top",
+             fontsize=8.5,
+             bbox=dict(boxstyle="round,pad=0.4", fc="white",
+                       ec="#cccccc", alpha=0.9))
+
+    # Panel label
+    ax2.text(-0.08, 1.02, "b", transform=ax2.transAxes,
+             fontsize=13, fontweight="bold", va="bottom", ha="left")
 
     fig.tight_layout()
     fig.savefig(FIG_DIR / output_name)
@@ -248,59 +320,29 @@ def fig_d1_combined(llm_dim: str = "social_presence", human_dim: str = "mean_soc
     print(f"  → {FIG_DIR / output_name}")
 
 
-# ── Figure 2c: 6×6 block heatmap ─────────────────────────────────────
-
-def fig_block_heatmap(output_name: str = "fig_d2_block_heatmap.pdf"):
-    """6×6 block-averaged |r| heatmap."""
-    df = _load_csv("block_corr_matrix_6.csv")
-    df = df.set_index(df.columns[0])
-    df.index.name = None
-    # Ensure order
-    cats = [c for c in CATEGORY_ORDER if c in df.columns]
-    mat = df.loc[cats, cats].values
-
-    fig, ax = plt.subplots(figsize=(4.5, 3.8))
-    im = ax.imshow(mat, cmap="YlOrRd", vmin=0.2, vmax=0.65)
-
-    # Annotate cells
-    for i in range(len(cats)):
-        for j in range(len(cats)):
-            val = mat[i, j]
-            color = "white" if val > 0.45 else "black"
-            ax.text(j, i, f"{val:.3f}", ha="center", va="center",
-                    fontsize=8, color=color, fontweight="bold" if i == j else "normal")
-
-    ax.set_xticks(range(len(cats)))
-    ax.set_xticklabels(cats, rotation=45, ha="right", fontsize=8)
-    ax.set_yticks(range(len(cats)))
-    ax.set_yticklabels(cats, fontsize=8)
-    ax.set_title("Mean |r| within & between cognitive categories", fontsize=10)
-
-    cbar = fig.colorbar(im, ax=ax, shrink=0.82, pad=0.02)
-    cbar.set_label("Mean |r|", fontsize=8)
-
-    # Compute and annotate within/between
-    within_vals = [mat[i, i] for i in range(len(cats))]
-    between_vals = []
-    for i in range(len(cats)):
-        for j in range(i + 1, len(cats)):
-            between_vals.append(mat[i, j])
-    mean_w = np.mean(within_vals)
-    mean_b = np.mean(between_vals)
-    ax.text(0.5, -0.18,
-            f"within: {mean_w:.3f}  |  between: {mean_b:.3f}  |  ratio: {mean_w/mean_b:.2f}",
-            transform=ax.transAxes, ha="center", fontsize=8, style="italic")
-
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / output_name)
-    plt.close(fig)
-    print(f"  → {FIG_DIR / output_name}")
 
 
-# ── Supplementary Figure S1: 29×29 full heatmap ──────────────────────
+
+# ── Supplementary Figure S1: 31-dimension full correlation heatmap ────
+
+def _get_leaves(Z, node, n_leaves):
+    """Return all leaf indices under *node* in a linkage matrix Z."""
+    if node < n_leaves:
+        return [int(node)]
+    idx = int(node) - n_leaves
+    left = int(Z[idx, 0])
+    right = int(Z[idx, 1])
+    return _get_leaves(Z, left, n_leaves) + _get_leaves(Z, right, n_leaves)
+
 
 def fig_full_29x29_heatmap(output_name: str = "fig_s1_full_heatmap.pdf"):
-    """29×29 correlation heatmap with dendrogram."""
+    """31-dimension Pearson correlation heatmap with dendrogram.
+
+    Dendrogram branches are coloured by the *majority theoretical category*
+    of their descendant leaves.  Branches whose leaves are split across
+    categories (>40% minority) are drawn in light grey, revealing where
+    the data-driven clustering diverges from the 6-category taxonomy.
+    """
     corr_df = _load_csv("corr_matrix_29.csv")
     corr_df = corr_df.set_index(corr_df.columns[0])
     corr_df.index.name = None
@@ -311,61 +353,103 @@ def fig_full_29x29_heatmap(output_name: str = "fig_s1_full_heatmap.pdf"):
     available = [d for d in order if d in corr_df.columns]
     mat = corr_df.loc[available, available].values
 
-    # Build dendrogram
+    # Build dendrogram (Ward linkage on 1 - |r|)
     dist = 1 - np.abs(mat)
     np.fill_diagonal(dist, 0)
     condensed = squareform(dist, checks=False)
     Z = linkage(condensed, method="ward")
 
-    # Assign colours by category
+    # Category mapping
     dim_to_cat = {}
     for cat, dims in TAXONOMY.items():
         for d in dims:
             dim_to_cat[d] = cat
-    cat_colors = [CAT_COLORS.get(dim_to_cat.get(d, ""), "#888888") for d in available]
 
-    fig = plt.figure(figsize=(10, 8))
+    # Pretty display names
+    labels = [d.replace("_", " ") for d in available]
+    label_colors = [CAT_COLORS.get(dim_to_cat.get(d, ""), "#666666") for d in available]
 
-    # Dendrogram (top)
-    gs = fig.add_gridspec(2, 2, width_ratios=[0.12, 0.88], height_ratios=[0.15, 0.85],
-                          hspace=0.02, wspace=0.02)
-    ax_dendro = fig.add_subplot(gs[0, 1])
-    dendro = dendrogram(Z, ax=ax_dendro, orientation="top", no_labels=True,
-                        above_threshold_color="grey", color_threshold=0)
-    ax_dendro.axis("off")
-
-    # Heatmap
-    ax_heat = fig.add_subplot(gs[1, 1])
-    im = ax_heat.imshow(mat, cmap="RdBu_r", vmin=-0.8, vmax=0.8, aspect="auto")
-    ax_heat.set_xticks([])
-    ax_heat.set_yticks([])
-
-    # Side colour bar (categories)
-    ax_side = fig.add_subplot(gs[1, 0])
     n = len(available)
-    cat_matrix = np.zeros((n, 1, 3))
-    for i, d in enumerate(available):
-        c_hex = CAT_COLORS.get(dim_to_cat.get(d, ""), "#888888")
-        cat_matrix[i, 0] = matplotlib.colors.to_rgb(c_hex)
-    ax_side.imshow(cat_matrix, aspect="auto")
-    ax_side.set_xticks([])
-    ax_side.set_yticks([])
-    # Category labels on the side
-    prev_cat = None
-    for i, d in enumerate(available):
-        cat = dim_to_cat.get(d, "")
-        if cat != prev_cat:
-            ax_side.text(-0.3, i, cat, ha="right", va="center",
-                         fontsize=6, color=CAT_COLORS.get(cat, "grey"),
-                         fontweight="bold")
-            prev_cat = cat
+    leaf_cats = [dim_to_cat.get(d, "") for d in available]
 
-    # Colour bar
-    cbar_ax = fig.add_axes([0.92, 0.15, 0.015, 0.7])
+    # ── Dendrogram link colour: majority theoretical category ──
+    def _link_color(link_id):
+        """Colour link by majority category of its leaves; grey if mixed."""
+        from collections import Counter
+        leaves = _get_leaves(Z, int(link_id), n)
+        cats = [leaf_cats[leaf] for leaf in leaves if leaf < n]
+        if not cats:
+            return "#aaaaaa"
+        counts = Counter(cats)
+        majority_cat, majority_n = counts.most_common(1)[0]
+        if majority_n / len(cats) >= 0.6:
+            return CAT_COLORS.get(majority_cat, "#888888")
+        return "#cccccc"  # mixed → light grey
+
+    # ── Figure layout ──
+    fig = plt.figure(figsize=(14, 12.5))
+
+    # Dendrogram — top strip (with y-axis distance scale)
+    ax_dendro = fig.add_axes([0.17, 0.90, 0.72, 0.07])
+    dendro = dendrogram(
+        Z, ax=ax_dendro, orientation="top", no_labels=True,
+        above_threshold_color="#dddddd", link_color_func=_link_color,
+    )
+    # Show distance scale on left side of dendrogram
+    ax_dendro.spines["left"].set_visible(True)
+    ax_dendro.spines["left"].set_color("#888888")
+    ax_dendro.spines["left"].set_linewidth(0.6)
+    ax_dendro.set_ylabel("Ward distance\n(1 $-$ |r|)", fontsize=7.5, color="#555555")
+    ax_dendro.tick_params(axis="y", labelsize=6.5, colors="#888888", length=2)
+    ax_dendro.spines["top"].set_visible(False)
+    ax_dendro.spines["right"].set_visible(False)
+    ax_dendro.spines["bottom"].set_visible(False)
+
+    # Method annotation inside dendrogram area
+    ax_dendro.text(
+        0.98, 0.85, "Ward linkage on 1 $-$ |r|",
+        transform=ax_dendro.transAxes, ha="right", va="top",
+        fontsize=6.5, color="#888888", style="italic",
+    )
+
+    # Heatmap — no cell-separating grid; one pixel per dimension
+    ax_heat = fig.add_axes([0.17, 0.08, 0.72, 0.81])
+    im = ax_heat.imshow(mat, cmap="RdBu_r", vmin=-0.8, vmax=0.8, aspect="auto")
+
+    # ── Y-axis: dimension labels, colour-coded ──
+    ax_heat.set_yticks(range(n))
+    ax_heat.set_yticklabels(labels, fontsize=8.5)
+    for tick_label, color in zip(ax_heat.get_yticklabels(), label_colors):
+        tick_label.set_color(color)
+
+    # ── X-axis: dimension labels, rotated 90° ──
+    ax_heat.set_xticks(range(n))
+    ax_heat.set_xticklabels(labels, rotation=90, fontsize=8.5)
+    for tick_label, color in zip(ax_heat.get_xticklabels(), label_colors):
+        tick_label.set_color(color)
+
+    # ── Category legend (centred above dendrogram) ──
+    legend_handles = []
+    for cat in CATEGORY_ORDER:
+        legend_handles.append(
+            plt.Line2D(
+                [0], [0], marker="s", color="w",
+                markerfacecolor=CAT_COLORS[cat], markersize=8, label=cat,
+            )
+        )
+    leg = fig.legend(
+        handles=legend_handles,
+        loc="upper center", fontsize=9, framealpha=0.9,
+        ncol=len(CATEGORY_ORDER), bbox_to_anchor=(0.5, 0.99),
+        columnspacing=1.2, handletextpad=0.5,
+    )
+
+    # ── Colorbar ──
+    cbar_ax = fig.add_axes([0.90, 0.08, 0.015, 0.81])
     cbar = fig.colorbar(im, cax=cbar_ax)
-    cbar.set_label("Pearson r", fontsize=8)
+    cbar.set_label("Pearson r", fontsize=10)
+    cbar.ax.tick_params(labelsize=8)
 
-    fig.suptitle("29×29 LLM cognitive dimension correlation matrix", fontsize=11, y=0.98)
     fig.savefig(FIG_DIR / output_name)
     plt.close(fig)
     print(f"  → {FIG_DIR / output_name}")
@@ -388,10 +472,7 @@ def main():
     print("\n[Figure 2a+b] Social scatter + forest")
     fig_d1_combined("social_presence", "mean_social", "fig_2_annotation_validation.pdf")
 
-    print("\n[Figure 2c] 6×6 block heatmap")
-    fig_block_heatmap("fig_2c_block_heatmap.pdf")
-
-    print("\n[Figure S1] 29×29 full heatmap")
+    print("\n[Figure S1] 31-dimension full heatmap")
     fig_full_29x29_heatmap("fig_s1_full_heatmap.pdf")
 
     print("\n[Figure S2] ToM scatter + forest")
