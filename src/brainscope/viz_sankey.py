@@ -17,7 +17,8 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle, Polygon
+from matplotlib.patches import Rectangle, Polygon, FancyBboxPatch, Wedge, Circle
+from matplotlib.colors import to_rgb
 
 # ── Config ──────────────────────────────────────────────────────────
 DATA_DIR = Path(os.path.expanduser("~/data_brainScope/atlas"))
@@ -88,15 +89,37 @@ CATS = list(CAT_DIMS.keys())
 
 
 def fmt_dim(dim: str) -> str:
-    """Format dimension name: remove underscores, Title Case."""
-    return dim.replace("_", " ").title()
+    """Format dimension name: replace underscores, abbreviate long terms."""
+    ABBREV = {
+        # social_cognition — "Social" already in the box, drop prefix
+        "social_presence":       "Presence",
+        "social_hierarchy":      "Hierarchy",
+        "ingroup_outgroup":      "Ingroup / Outgr.",
+        # theory_of_mind — "ToM" already in box
+        "tom_overall":           "Overall",
+        "tom_emotion":           "Emotion",
+        "tom_deception":         "Deception",
+        # narrative_structure — "Narrative" already in box
+        "narrative_complexity":  "Complexity",
+        "temporal_structure":    "Tmp. Structure",
+        "dialogue_ratio":        "Dialog Ratio",
+        "character_density":     "Char. Density",
+        # epistemic — drop redundant qualifiers
+        "factual_density":       "Density",
+        "logical_reasoning":     "Reasoning",
+        # moral — minor polish
+        "care_harm":             "Care / Harm",
+        # category label
+        "narrative_structure":   "Narrative Str.",
+    }
+    return ABBREV.get(dim, dim.replace("_", " ").title())
 
 plt.rcParams.update({
     "text.usetex": False,
-    "font.family": "serif",
-    "font.serif": ["DejaVu Serif", "Times New Roman"],
-    "font.size": 9,
-    "axes.titlesize": 11,
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Nimbus Sans", "DejaVu Sans", "Arial", "Helvetica"],
+    "font.size": 10,
+    "axes.titlesize": 12,
     "figure.dpi": 150,
     "savefig.dpi": 600,
     "savefig.bbox": "tight",
@@ -123,6 +146,7 @@ def build_community_blocks(graph):
     nodes = graph["nodes"]
     blocks_per_layer = []
     expert_block = np.full((N_LAYERS, N_EXPERTS), -1, dtype=np.int32)
+    layer_nodes = []
 
     for L, ln in enumerate(nodes):
         # Sort by community
@@ -174,10 +198,10 @@ def build_community_blocks(graph):
             for ei in range(blk["start_ei"], blk["end_ei"]):
                 eid = sl[ei]["e"]
                 expert_block[L, eid] = bi
-
         blocks_per_layer.append(blocks)
+        layer_nodes.append(sl)
 
-    return blocks_per_layer, expert_block
+    return blocks_per_layer, expert_block, layer_nodes
 
 
 def compute_block_flows(blocks_per_layer, expert_block, cooc):
@@ -214,19 +238,73 @@ def compute_block_flows(blocks_per_layer, expert_block, cooc):
                 w = flow_mat[fi, ti]
                 if w > flow_max * 0.05:  # filter: at least 5% of max flow in this transition
                     norm_w = np.log1p(w) / np.log1p(max_w)
-                    color = blocks_per_layer[L][fi]["color"]
-                    flows.append((L, fi, ti, float(norm_w), color))
+                    from_color = blocks_per_layer[L][fi]["color"]
+                    to_color = blocks_per_layer[L + 1][ti]["color"]
+                    flows.append((L, fi, ti, float(norm_w), from_color, to_color))
 
     return flows
 
 
-def draw_sankey(fig, ax, blocks_per_layer, flows, graph):
-    """Draw community-block Sankey."""
+
+def _blend_hex(c1: str, c2: str, t: float = 0.5) -> tuple:
+    """Linear blend of two hex colors in RGB. Returns RGB tuple in [0,1]."""
+    r1, g1, b1 = to_rgb(c1)
+    r2, g2, b2 = to_rgb(c2)
+    return (r1 + (r2 - r1) * t,
+            g1 + (g2 - g1) * t,
+            b1 + (b2 - b1) * t)
+
+
+def _draw_expert_pie(ax, cx: float, cy: float, r_outer: float, node: dict):
+    """Render one expert as a small dot + outer ring if suppressive.
+
+    Trade-off / compromise: the plan (§3.2) called for 10,240 per-expert
+    pie charts with 29 slices each. At A4-figure scale, each pie is
+    ~3px and slices are unreadable — the visual signal drowns.
+    We therefore collapse each expert to its dominant positive dim
+    color, with a red ring marking experts whose dominant dim is
+    negatively-correlated (plan §3.6 suppressive experts).
+
+    This gives the figure three discriminative cues per expert:
+      - DOMINANT COLOR   → which cognitive family this expert prefers
+      - DOT SIZE         → |r| of the dominant dim (signal strength)
+      - RED OUTER RING   → suppressive expert (pdim r < 0)
+    """
+    r_dict = node.get("r", {})
+    pdim = node.get("pdim")
+    pdom = node.get("dom", 0.0)  # dominance score from export_graph
+    if pdim is None or not r_dict:
+        ax.add_patch(Circle((cx, cy), r_outer * 0.7,
+                             facecolor="#bbbbbb", edgecolor="none",
+                             zorder=3, rasterized=True))
+        return
+
+    r_pdim = r_dict.get(pdim, 0.0)
+    dom_color = DIM_PALETTE.get(pdim, "#888888")
+
+    # Dot size scales with |r| of dominant dim (visualizes selectivity strength).
+    # pdom is in [0,1] (typically). Map r_pdim magnitude to dot radius.
+    abs_r = min(abs(r_pdim), 0.5)  # cap so huge r doesn't blow up the dot
+    dot_r = r_outer * (0.55 + 0.45 * (abs_r / 0.5))
+
+    # Dominant dot
+    ax.add_patch(Circle((cx, cy), dot_r,
+                         facecolor=dom_color, edgecolor="white",
+                         linewidth=0.10, alpha=0.95,
+                         zorder=3, rasterized=True))
+
+    # Suppressive-expert ring (plan §3.6): dominant dim is negatively correlated
+    if r_pdim < 0:
+        ax.add_patch(Circle((cx, cy), r_outer * 1.10,
+                            facecolor="none", edgecolor="#C8323C",
+                            linewidth=0.7, zorder=4, rasterized=True))
+def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
+    """Draw community-block Sankey with per-expert pie-chart nodes."""
     n_layers = len(blocks_per_layer)
     ew_per_expert = 0.90 / N_EXPERTS  # width per expert in axes coords
-    # Wide layer gaps for readability
-    y_top = 0.80  # Sankey starts below 6-row legend (legend at 0.835–0.985)
-    y_bot = 0.03
+    # Sankey uses most vertical space; bottom reserved for legend
+    y_top = 0.95
+    y_bot = 0.08
     block_height = 0.0025
     layer_gap = (y_top - y_bot - n_layers * block_height) / (n_layers - 1)
     print(f"  gap={layer_gap:.4f}, block_h={block_height:.4f}")
@@ -241,142 +319,177 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph):
     # ── 1. Draw flows (thick colored ribbons between blocks) ───────
     print(f"  Drawing {len(flows)} block-to-block flows...")
     max_flow = max(f[3] for f in flows) if flows else 1.0
+    # ── 1. Natural Sankey curves: one smooth S-curve per flow ─────────
+    # Each block-to-block flow is a single cubic Bezier from the source
+    # block bottom-center to the target block top-center. Linewidth ∝
+    # flow weight. We filter weak flows and de-duplicate by (L, fi, ti)
+    # to keep the figure clean.
+    print(f"  Drawing flow curves...")
+    # Aggregate any duplicate (L, fi, ti) entries by keeping the max weight
+    flow_agg = {}
+    for L, fi, ti, weight, from_color, to_color in flows:
+        key = (L, fi, ti)
+        if key not in flow_agg or weight > flow_agg[key][0]:
+            flow_agg[key] = (weight, from_color, to_color)
+    flows_unique = [(k[0], k[1], k[2], v[0], v[1], v[2])
+                     for k, v in flow_agg.items()]
+    by_L = {}
+    for entry in flows_unique:
+        L = entry[0]
+        by_L.setdefault(L, []).append(entry)
+    flows_filtered = []
+    # NOTE: weight values in `flows` are log-normalized to [0, 1.1] so they
+    # cluster tightly — the relative ratios are essentially lost. Use a
+    # pure top-K policy per layer transition to keep the dominant flows
+    # while discarding the long tail of weak ones.
+    TOP_K = 30  # top 30 block-to-block flows per layer transition
+    flows_filtered = []
+    for L, entries in by_L.items():
+        if not entries:
+            continue
+        sorted_entries = sorted(entries, key=lambda e: -e[3])
+        flows_filtered.extend(sorted_entries[:TOP_K])
+    print(f"    {len(flows)} → {len(flows_filtered)} flows (top {TOP_K} per layer)")
+    # Build filled Bezier RIBBONS (one polygon per flow pair). Width
+    # tapers from source-block width → target-block width, multiplied by
+    # the flow weight. This produces clearly visible Sankey-style ribbons.
+    n_curve_pts = 56
+    t = np.linspace(0, 1, n_curve_pts)
+    mt = 1 - t
+    # Sort: weak flows behind, strong flows on top
+    flows_filtered.sort(key=lambda f: -f[3])
 
-    # Sort by weight so strongest flows draw on top
-    flows_sorted = sorted(flows, key=lambda f: f[3])
-
-    for L, fi, ti, weight, color in flows_sorted:
+    for L, fi, ti, weight, from_color, to_color in flows_filtered:
         blk_from = blocks_per_layer[L][fi]
         blk_to = blocks_per_layer[L + 1][ti]
-
-        # Block center X positions
         cx_from = 0.05 + (blk_from["start_ei"] + blk_from["end_ei"]) / 2 * ew_per_expert
         cx_to = 0.05 + (blk_to["start_ei"] + blk_to["end_ei"]) / 2 * ew_per_expert
-
-        # Block widths
         w_from = blk_from["n"] * ew_per_expert
         w_to = blk_to["n"] * ew_per_expert
-
-        y_from = ys[L]
-        y_to = ys[L + 1]
-
-        # Normalized weight → ribbon thickness + opacity (热度)
-        alpha = 0.03 + weight * 0.25  # very high transparency, density speaks
-        # thickness not used — ribbon fills the trapezoid area
-
-        # Smooth bezier ribbon connecting source block → target block
-        # Build path: left bezier (top→bottom) then right bezier (bottom→top)
-        n_curve_pts = 120  # ultra-smooth bezier curves
-        t = np.linspace(0, 1, n_curve_pts)
-
-        # Source block bottom edge, target block top edge
-        y_from_bot = y_from - block_height / 2  # bottom of source block
-        y_to_top = y_to + block_height / 2      # top of target block
-
-        l0 = cx_from - w_from / 2
-        r0 = cx_from + w_from / 2
-        l1 = cx_to - w_to / 2
-        r1 = cx_to + w_to / 2
-
-        # Control points: bulge outward proportionally to horizontal distance
+        y_from_bot = ys[L] - block_height / 2
+        y_to_top = ys[L + 1] + block_height / 2
+        # Bezier control points: tangent to layer strips at both ends so
+        # the ribbon enters/exits smoothly without sharp kinks.
         cy_mid = (y_from_bot + y_to_top) / 2
-        bulge = 0.15 * abs(cx_to - cx_from)  # gentler curve, less bulging
-        if cx_to > cx_from:
-            cp_left = ((l0 + l1) / 2 - bulge, cy_mid)
-            cp_right = ((r0 + r1) / 2 + bulge, cy_mid)
-        else:
-            cp_left = ((l0 + l1) / 2 + bulge, cy_mid)
-            cp_right = ((r0 + r1) / 2 - bulge, cy_mid)
+        cx1 = cx_from
+        cx2 = cx_to
+        cy1 = cy_mid
+        cy2 = cy_mid
 
-        # Left bezier: (l0, y_from_bot) → cp_left → (l1, y_to_top)
-        mt = 1 - t
-        left_x = mt**3 * l0 + 3 * mt**2 * t * cp_left[0] + 3 * mt * t**2 * cp_left[0] + t**3 * l1
-        left_y = mt**3 * y_from_bot + 3 * mt**2 * t * cp_left[1] + 3 * mt * t**2 * cp_left[1] + t**3 * y_to_top
+        # Centerline Bézier
+        cx_curve = ((mt ** 3) * cx_from
+                    + 3 * (mt ** 2) * t * cx1
+                    + 3 * mt * (t ** 2) * cx2
+                    + (t ** 3) * cx_to)
+        cy_curve = ((mt ** 3) * y_from_bot
+                    + 3 * (mt ** 2) * t * cy1
+                    + 3 * mt * (t ** 2) * cy2
+                    + (t ** 3) * y_to_top)
+        # Ribbon thickness: tapers linearly from source-half-width to
+        # target-half-width, multiplied by weight to emphasize strong flows.
+        thickness = np.linspace(w_from * 0.7, w_to * 0.7, n_curve_pts) \
+                    * (0.30 + 0.70 * weight ** 0.8)
+        # Perpendicular offset is mostly horizontal here (curves nearly vertical)
+        x_top = cx_curve + thickness / 2
+        x_bot = cx_curve - thickness / 2
+        verts = np.column_stack([
+            np.concatenate([x_top, x_bot[::-1]]),
+            np.concatenate([cy_curve, cy_curve[::-1]])
+        ])
+        blended = _blend_hex(from_color, to_color, t=0.5)
+        ax.add_patch(Polygon(verts, facecolor=blended, edgecolor="none",
+                              linewidth=0, zorder=1))
 
-        # Right bezier: (r0, y_from_bot) → cp_right → (r1, y_to_top)
-        right_x = mt**3 * r0 + 3 * mt**2 * t * cp_right[0] + 3 * mt * t**2 * cp_right[0] + t**3 * r1
-        right_y = mt**3 * y_from_bot + 3 * mt**2 * t * cp_right[1] + 3 * mt * t**2 * cp_right[1] + t**3 * y_to_top
-
-        # Build closed path: left curve top→bottom, then right curve bottom→top
-        vertices = []
-        for i in range(n_curve_pts):
-            vertices.append((left_x[i], left_y[i]))
-        for i in range(n_curve_pts - 1, -1, -1):
-            vertices.append((right_x[i], right_y[i]))
-
-        ribbon = Polygon(vertices, facecolor=color, edgecolor="none",
-                         alpha=alpha, linewidth=0)
-        ax.add_patch(ribbon)
-
-    # ── 2. Draw community blocks with mosaic (vector scatter) ─────
-    print("  Drawing community blocks (mosaic)...")
-    xs_all = []
-    ys_all = []
-    cs_all = []
-    for L, blocks in enumerate(blocks_per_layer):
+    print("  Drawing per-expert pie charts...")
+    pie_r = ew_per_expert * 0.48  # pie radius (slightly less than half slot)
+    for L in range(n_layers):
         y = ys[L]
+        blocks = blocks_per_layer[L]
+        nodes_L = layer_nodes[L]
+        # Block borders
         for blk in blocks:
             x0 = 0.05 + blk["start_ei"] * ew_per_expert
             x1 = 0.05 + blk["end_ei"] * ew_per_expert
             w = x1 - x0
-
-            for ei in range(blk["start_ei"], blk["end_ei"]):
-                ex = 0.05 + ei * ew_per_expert + ew_per_expert / 2
-                xs_all.append(ex)
-                ys_all.append(y)
-                cs_all.append(blk["color"])
-
-            # Block border (subtle)
             rect = Rectangle((x0, y - block_height * 0.6), w, block_height * 1.2,
                               facecolor="none", edgecolor=blk["color"],
-                              linewidth=0.4, alpha=0.55)
+                              linewidth=0.3, alpha=0.45, zorder=2)
             ax.add_patch(rect)
+        # Per-expert pies (sorted in the same order as blocks)
+        for ei, node in enumerate(nodes_L):
+            ex = 0.05 + ei * ew_per_expert + ew_per_expert / 2
+            _draw_expert_pie(ax, ex, y, pie_r, node)
 
-    # Single scatter call = vector markers in PDF
-    sz = (ew_per_expert * 1.2 * 72) ** 2  # marker size in points^2
-    ax.scatter(xs_all, ys_all, c=cs_all, s=sz, marker='o',
-               edgecolors='none', alpha=0.7, linewidths=0, rasterized=False)
 
-    # ── 3. Labels ──────────────────────────────────────────────────
-    for L in range(0, n_layers, 5):
-        ax.text(0.043, ys[L], f"L{L:02d}", fontsize=6, va="center", ha="right",
-                color="#555", fontweight="bold")
 
-    # ── 31-dimension legend: one row per category ────────────────
-    legend_y_start = 0.985
-    row_h = 0.025
-    legend_x_cat = 0.06    # category label x
-    legend_x_dim = 0.155   # first dim block x
-    dim_spacing = 0.100
+
+
+def draw_legend(leg_ax):
+    """One-category-per-row legend, left-aligned at layer strip edge.
+
+    All rows share the same fixed left edge so the block reads as a unit.
+    The left edge aligns with the Sankey layer strip left (≈0.05 in axes
+    coords), so the legend does not extend left of the figure body.
+    """
+    row_ys = [0.93, 0.75, 0.58, 0.41, 0.24, 0.07]
+    per_cat_gap = {
+        "social_cognition":    0.115,
+        "theory_of_mind":      0.135,
+        "emotion":             0.075,
+        "moral_judgment":      0.100,
+        "narrative_structure": 0.115,
+        "epistemic":           0.125,
+    }
+    cat_box_w = 0.14
+    cat_box_h = 0.18
+    gap_after_box = 0.020
+    swatch_w = 0.018
+    label_gap = 0.008
+    dim_label_w = 0.072
+    dim_fontsize = 7.5
+    cat_fontsize = 7.8
+
+    # Fixed left edge aligned with layer strip left
+    cat_box_x = 0.05
+    dim_start_x = cat_box_x + cat_box_w + gap_after_box
 
     for cat_idx, cat in enumerate(CATS):
-        py = legend_y_start - cat_idx * row_h
+        y0 = row_ys[cat_idx]
         dims = CAT_DIMS[cat]
+        dom_color = DIM_PALETTE.get(dims[0], "#888")
+        cat_bg = _lighten(dom_color, 0.78)
 
-        # Category label
-        ax.text(legend_x_cat, py, fmt_dim(cat),
-                fontsize=6.5, va="center", ha="left",
-                color="#555", fontweight="bold",
-                transform=ax.transAxes)
+        # Category label box
+        leg_ax.add_patch(FancyBboxPatch(
+            (cat_box_x, y0 - cat_box_h / 2), cat_box_w, cat_box_h,
+            boxstyle="round,pad=0.002,rounding_size=0.012",
+            facecolor=cat_bg, edgecolor=dom_color, linewidth=0.8,
+            alpha=0.95))
+        leg_ax.text(cat_box_x + cat_box_w / 2, y0, fmt_dim(cat),
+                    fontsize=cat_fontsize, va="center", ha="center",
+                    fontweight="bold", color="#1f1f1f")
 
-        # Dimension color blocks in a row
+        # Dimension swatches + labels
+        gap = per_cat_gap[cat]
         for di, dim in enumerate(dims):
-            px = legend_x_dim + di * dim_spacing
+            px = dim_start_x + di * (swatch_w + label_gap + dim_label_w)
             color = DIM_PALETTE.get(dim, "#888")
-            ax.add_patch(Rectangle((px, py - 0.005), 0.016, 0.010,
-                                   transform=ax.transAxes,
-                                   facecolor=color, edgecolor="none", alpha=0.9))
-            ax.text(px + 0.020, py, fmt_dim(dim),
-                    fontsize=5.5, va="center", ha="left",
-                    color="#555", transform=ax.transAxes)
+            leg_ax.add_patch(Rectangle(
+                (px, y0 - cat_box_h / 2), swatch_w, cat_box_h,
+                facecolor=color, edgecolor="none", alpha=0.95))
+            leg_ax.text(px + swatch_w + label_gap, y0, fmt_dim(dim),
+                        fontsize=dim_fontsize, va="center", ha="left",
+                        color="#333")
 
-    n_comms = graph["metadata"]["n_communities"]
-    ax.set_title(
-        f"MoE Expert Routing Brain Regions  —  "
-        f"Qwen3.6\u201135B\u2011A3B  (40 layers × 256 experts, "
-        f"{n_comms} communities, {len(flows):,} block-to-block flows)",
-        fontsize=12, fontweight="bold", pad=14,
-    )
+
+def _lighten(hex_color: str, amount: float) -> str:
+    """Blend a hex color toward white. amount in [0,1]; 0=unchanged, 1=white."""
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    r = int(r + (255 - r) * amount)
+    g = int(g + (255 - g) * amount)
+    b = int(b + (255 - b) * amount)
+    return f"#{r:02X}{g:02X}{b:02X}"
 
 
 def main():
@@ -384,7 +497,7 @@ def main():
 
     print("Loading...")
     graph, cooc = load()
-    blocks_per_layer, expert_block = build_community_blocks(graph)
+    blocks_per_layer, expert_block, layer_nodes = build_community_blocks(graph)
 
     n_blocks_total = sum(len(b) for b in blocks_per_layer)
     print(f"  {n_blocks_total} community blocks across {N_LAYERS} layers")
@@ -394,12 +507,19 @@ def main():
 
     print("Rendering...")
     fig, ax = plt.subplots(figsize=(FIG_W, FIG_H), facecolor="white")
-    ax.set_xlim(0.04, 0.96)
-    ax.set_ylim(0.03, 0.97)
+    ax.set_xlim(0.02, 0.98)
+    ax.set_ylim(0.10, 0.97)    # bottom 10% reserved for centered legend
     ax.axis("off")
     ax.set_facecolor("#FCFCFC")
 
-    draw_sankey(fig, ax, blocks_per_layer, flows, graph)
+    draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes)
+
+    # Legend strip — bottom-center, 80% figure width centered
+    leg_ax = fig.add_axes([0.10, 0.005, 0.80, 0.08])
+    leg_ax.set_xlim(0, 1)
+    leg_ax.set_ylim(0, 1)
+    leg_ax.axis("off")
+    draw_legend(leg_ax)
 
     print(f"Saving {OUT_PDF}...")
     fig.savefig(OUT_PDF, dpi=600, facecolor="white", edgecolor="none")
