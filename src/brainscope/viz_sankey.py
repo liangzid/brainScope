@@ -14,6 +14,7 @@ import json, os
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -87,6 +88,15 @@ CAT_DIMS = {
 
 CATS = list(CAT_DIMS.keys())
 
+# ── Routing data config ─────────────────────────────────────────────
+ROUTING_DIR = Path(os.path.expanduser("~/data_brainScope/routing/Qwen3.6-35B-A3B_benchmark_full"))
+MANIFEST_PATH = Path(os.path.expanduser("~/data_brainScope/benchmark_full/manifest_annotated.parquet"))
+FREQ_CACHE_PATH = DATA_DIR / "unit_freq_cache.npy"
+FREQ_META_PATH = DATA_DIR / "unit_freq_cache.meta.json"
+
+# Source-class colours for layer feature map
+SOURCE_COLORS = {"gutenberg": "#4A90D9", "fanfiction": "#E87D3E", "reddit": "#6BBF59"}
+
 
 def fmt_dim(dim: str) -> str:
     """Format dimension name: replace underscores, abbreviate long terms."""
@@ -95,17 +105,14 @@ def fmt_dim(dim: str) -> str:
         "social_presence":       "Presence",
         "social_hierarchy":      "Hierarchy",
         "ingroup_outgroup":      "Ingroup / Outgr.",
-        # theory_of_mind — "ToM" already in box
-        "tom_overall":           "Overall",
-        "tom_emotion":           "Emotion",
-        "tom_deception":         "Deception",
-        # narrative_structure — "Narrative" already in box
+        "tom_overall":           "TOM-Overall",
+        "tom_emotion":           "TOM-Emotion",
+        "tom_deception":         "TOM-Deception",
         "narrative_complexity":  "Complexity",
         "temporal_structure":    "Tmp. Structure",
         "dialogue_ratio":        "Dialog Ratio",
         "character_density":     "Char. Density",
-        # epistemic — drop redundant qualifiers
-        "factual_density":       "Density",
+        "factual_density":       "Factual Density",
         "logical_reasoning":     "Reasoning",
         # moral — minor polish
         "care_harm":             "Care / Harm",
@@ -406,22 +413,26 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
         y = ys[L]
         blocks = blocks_per_layer[L]
         nodes_L = layer_nodes[L]
-        # Block borders
+        # Block borders (visible community structure)
         for blk in blocks:
             x0 = 0.05 + blk["start_ei"] * ew_per_expert
             x1 = 0.05 + blk["end_ei"] * ew_per_expert
             w = x1 - x0
-            rect = Rectangle((x0, y - block_height * 0.6), w, block_height * 1.2,
+            rect = Rectangle((x0, y - block_height * 0.7), w, block_height * 1.4,
                               facecolor="none", edgecolor=blk["color"],
-                              linewidth=0.3, alpha=0.45, zorder=2)
+                              linewidth=0.5, alpha=0.55, zorder=2)
             ax.add_patch(rect)
+            if L == 0 and blk["n"] >= 3:
+                cx = x0 + w / 2
+                ax.text(cx, y, str(blk["comm"]),
+                        fontsize=3.5, ha="center", va="center",
+                        color=blk["color"], fontweight="bold", zorder=5)
         # Per-expert pies (sorted in the same order as blocks)
         for ei, node in enumerate(nodes_L):
             ex = 0.05 + ei * ew_per_expert + ew_per_expert / 2
             _draw_expert_pie(ax, ex, y, pie_r, node)
 
-
-
+    _draw_callouts(ax, ys, ew_per_expert, layer_nodes)
 
 
 def draw_legend(leg_ax):
@@ -481,6 +492,35 @@ def draw_legend(leg_ax):
                         fontsize=dim_fontsize, va="center", ha="left",
                         color="#333")
 
+
+def _draw_callouts(ax, ys, ew_per_expert, layer_nodes):
+    """Annotate 6 key experts with the plan's callout style."""
+    bbox = dict(boxstyle="round,pad=0.5,rounding_size=0.4",
+                edgecolor="#555555", linewidth=0.6, alpha=0.94)
+    arrow = dict(arrowstyle="-|>", color="#555555",
+                 connectionstyle="arc3,rad=0.15", linewidth=0.7)
+    
+    def fpos(L, eid):
+        sl = layer_nodes[L]
+        pos = next(i for i, sn in enumerate(sl) if sn["e"] == eid)
+        return 0.05 + pos * ew_per_expert + ew_per_expert / 2, ys[L]
+
+    def ann(L, eid, text, side, y_off, tint=None):
+        ex, ey = fpos(L, eid)
+        xytext = (0.96, ey + y_off) if side == "right" else (0.04, ey + y_off)
+        b = bbox.copy()
+        b["facecolor"] = _lighten(tint, 0.88) if tint else "#fafafa"
+        if tint: b["edgecolor"] = tint
+        ax.annotate(text, xy=(ex, ey), xytext=xytext,
+                    fontsize=5.5, ha="center", va="center",
+                    color="#222222", bbox=b, arrowprops=arrow, zorder=10)
+
+    ann(24, 181, "The expert with the strongest\nfactual_density suppression\n(r = -0.782)", "right", 0.028, "#6B7B8D")
+    ann(19, 68, "The expert with the broadest\nselectivity: 28 / 31 dims\n(|r| > 0.2 in each)", "left", -0.025, "#357DED")
+    ann(5, 88, "The most narrative-selective\nexpert\n(dialogue_ratio r = 0.906)", "right", 0.0, "#9B6BFF")
+    ann(8, 69, "The most social-cognition\nselective expert\n(social_presence r = 0.807)", "left", 0.0, "#E85D47")
+    ann(17, 50, "The most Theory-of-Mind\nselective expert\n(tom_emotion r = 0.759)", "right", 0.0, "#357DED")
+    ann(26, 199, "The most emotion-selective\nexpert (fear r = 0.731)", "left", 0.0, "#E8A840")
 
 def _lighten(hex_color: str, amount: float) -> str:
     """Blend a hex color toward white. amount in [0,1]; 0=unchanged, 1=white."""
