@@ -14,11 +14,10 @@ import json, os
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle, Polygon, FancyBboxPatch, Wedge, Circle
+from matplotlib.patches import Rectangle, Polygon, FancyBboxPatch, Circle
 from matplotlib.colors import to_rgb
 
 # ── Config ──────────────────────────────────────────────────────────
@@ -87,15 +86,6 @@ CAT_DIMS = {
 }
 
 CATS = list(CAT_DIMS.keys())
-
-# ── Routing data config ─────────────────────────────────────────────
-ROUTING_DIR = Path(os.path.expanduser("~/data_brainScope/routing/Qwen3.6-35B-A3B_benchmark_full"))
-MANIFEST_PATH = Path(os.path.expanduser("~/data_brainScope/benchmark_full/manifest_annotated.parquet"))
-FREQ_CACHE_PATH = DATA_DIR / "unit_freq_cache.npy"
-FREQ_META_PATH = DATA_DIR / "unit_freq_cache.meta.json"
-
-# Source-class colours for layer feature map
-SOURCE_COLORS = {"gutenberg": "#4A90D9", "fanfiction": "#E87D3E", "reddit": "#6BBF59"}
 
 
 def fmt_dim(dim: str) -> str:
@@ -323,6 +313,21 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
         y -= block_height + layer_gap
     ys = np.array(ys)
 
+    # ── P1: Layer number labels (every 5th layer) ─────────────────
+    for L in range(0, n_layers, 5):
+        ax.text(0.026, ys[L], f"L{L:02d}",
+                fontsize=5.5, ha="left", va="center",
+                color="#666666", fontweight="bold", zorder=7)
+
+    # ── P3: Per-layer dominant cognitive category (for background strip) ─
+    from collections import Counter
+    layer_dom_color = []
+    for L in range(n_layers):
+        cat_counts = Counter(n.get("pcat", "unknown") for n in layer_nodes[L])
+        dom_cat = cat_counts.most_common(1)[0][0] if cat_counts else ""
+        dom_color = DIM_PALETTE.get(CAT_DIMS.get(dom_cat, [""])[0], "#eeeeee")
+        layer_dom_color.append(dom_color)
+
     # ── 1. Draw flows (thick colored ribbons between blocks) ───────
     print(f"  Drawing {len(flows)} block-to-block flows...")
     max_flow = max(f[3] for f in flows) if flows else 1.0
@@ -363,8 +368,15 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
     n_curve_pts = 56
     t = np.linspace(0, 1, n_curve_pts)
     mt = 1 - t
-    # Sort: weak flows behind, strong flows on top
-    flows_filtered.sort(key=lambda f: -f[3])
+    # P4: Mark top-3 strongest flows per layer transition for emphasis
+    top3_set = set()
+    for L, entries in by_L.items():
+        sorted_e = sorted(entries, key=lambda e: -e[3])
+        for e in sorted_e[:3]:
+            top3_set.add((e[0], e[1], e[2]))
+    # Sort: top-3 on top, then by weight
+    flows_filtered.sort(key=lambda f: ((f[0], f[1], f[2]) in top3_set, f[3]),
+                         reverse=True)
 
     for L, fi, ti, weight, from_color, to_color in flows_filtered:
         blk_from = blocks_per_layer[L][fi]
@@ -394,8 +406,16 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
                     + (t ** 3) * y_to_top)
         # Ribbon thickness: tapers linearly from source-half-width to
         # target-half-width, multiplied by weight to emphasize strong flows.
+        is_top3 = (L, fi, ti) in top3_set
+        weight_boost = 1.0
+        alpha_flow = 1.0
+        z_flow = 1
+        if is_top3:
+            weight_boost = 1.6
+            alpha_flow = 1.0
+            z_flow = 2
         thickness = np.linspace(w_from * 0.7, w_to * 0.7, n_curve_pts) \
-                    * (0.30 + 0.70 * weight ** 0.8)
+                    * weight_boost * (0.30 + 0.70 * weight ** 0.8)
         # Perpendicular offset is mostly horizontal here (curves nearly vertical)
         x_top = cx_curve + thickness / 2
         x_bot = cx_curve - thickness / 2
@@ -405,7 +425,7 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
         ])
         blended = _blend_hex(from_color, to_color, t=0.5)
         ax.add_patch(Polygon(verts, facecolor=blended, edgecolor="none",
-                              linewidth=0, zorder=1))
+                              linewidth=0, alpha=alpha_flow, zorder=z_flow))
 
     print("  Drawing per-expert pie charts...")
     pie_r = ew_per_expert * 0.48  # pie radius (slightly less than half slot)
@@ -413,6 +433,11 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
         y = ys[L]
         blocks = blocks_per_layer[L]
         nodes_L = layer_nodes[L]
+        # P3: Subtle dominant-category background strip
+        ax.add_patch(Rectangle((0.044, y - layer_gap * 0.45),
+                                0.91, layer_gap * 0.9,
+                                facecolor=layer_dom_color[L], edgecolor="none",
+                                alpha=0.07, zorder=0))
         # Block borders (visible community structure)
         for blk in blocks:
             x0 = 0.05 + blk["start_ei"] * ew_per_expert
@@ -422,7 +447,7 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
                               facecolor="none", edgecolor=blk["color"],
                               linewidth=0.5, alpha=0.55, zorder=2)
             ax.add_patch(rect)
-            if L == 0 and blk["n"] >= 3:
+            if L % 5 == 0 and blk["n"] >= 3:
                 cx = x0 + w / 2
                 ax.text(cx, y, str(blk["comm"]),
                         fontsize=3.5, ha="center", va="center",
@@ -433,6 +458,11 @@ def draw_sankey(fig, ax, blocks_per_layer, flows, graph, layer_nodes):
             _draw_expert_pie(ax, ex, y, pie_r, node)
 
     _draw_callouts(ax, ys, ew_per_expert, layer_nodes)
+    _draw_community_callouts(ax, blocks_per_layer, ys, ew_per_expert, layer_nodes)
+    _draw_flow_callouts(ax, flows_filtered, top3_set, blocks_per_layer, ys, ew_per_expert)
+    _draw_stats_box(ax)
+    return {"ys": ys, "ew_per_expert": ew_per_expert, "block_height": block_height,
+            "layer_gap": layer_gap, "max_flow": max_flow}
 
 
 def draw_legend(leg_ax):
@@ -522,6 +552,177 @@ def _draw_callouts(ax, ys, ew_per_expert, layer_nodes):
     ann(17, 50, "The most Theory-of-Mind\nselective expert\n(tom_emotion r = 0.759)", "right", 0.0, "#357DED")
     ann(26, 199, "The most emotion-selective\nexpert (fear r = 0.731)", "left", 0.0, "#E8A840")
 
+
+# ═══════════════════════════════════════════════════════════════════════
+# Community-level brain-region callouts
+# ═══════════════════════════════════════════════════════════════════════
+
+def _draw_community_callouts(ax, blocks_per_layer, ys, ew_per_expert, layer_nodes):
+    """Annotate 2–3 notable communities (brain regions) with their profile."""
+    from collections import Counter, defaultdict
+
+    # Aggregate per-community stats across all layers
+    comm_experts: dict[int, int] = Counter()
+    comm_layers: dict[int, list] = defaultdict(list)
+    comm_cats: dict[int, Counter] = defaultdict(Counter)
+    for L, blocks in enumerate(blocks_per_layer):
+        for blk in blocks:
+            cid = blk["comm"]
+            comm_experts[cid] += blk["n"]
+            comm_layers[cid].append(L)
+            # Dominant category of experts in this block from layer_nodes
+            for ei in range(blk["start_ei"], blk["end_ei"]):
+                if ei < len(layer_nodes[L]):
+                    pcat = layer_nodes[L][ei].get("pcat", "")
+                    if pcat:
+                        comm_cats[cid][pcat] += 1
+
+    # Top communities by expert count
+    top_comm_ids = [cid for cid, _ in comm_experts.most_common(5) if comm_experts[cid] >= 20]
+
+    # Find the most cross-layer community (spans the most layers)
+    widest_comm = max(comm_layers, key=lambda c: len(comm_layers[c]))
+
+    # Find the most category-focused community
+    focused_comm = max(comm_cats, key=lambda c: comm_cats[c].most_common(1)[0][1] / sum(comm_cats[c].values()) if comm_cats[c] else 0)
+
+    chosen = set()
+    annotations = []
+
+    def _add(cid, label):
+        if cid in chosen or cid not in comm_layers:
+            return
+        chosen.add(cid)
+        # Pick the middle layer where this community appears
+        layers = comm_layers[cid]
+        mid_L = layers[len(layers) // 2]
+        # Find the block at this layer
+        for blk in blocks_per_layer[mid_L]:
+            if blk["comm"] == cid:
+                side = "right" if mid_L % 2 == 0 else "left"
+                y_off = (hash(str(cid)) % 7 - 3) * 0.008
+                annotations.append((mid_L, blk, side, y_off, label))
+                break
+
+    # 1. The largest community
+    if top_comm_ids:
+        largest = top_comm_ids[0]
+        dom_cat = comm_cats[largest].most_common(1)[0][0] if comm_cats[largest] else "?"
+        n_experts = comm_experts[largest]
+        n_layers = len(comm_layers[largest])
+        _add(largest, f"Largest brain region\ncommunity #{largest}\n{n_experts} experts × {n_layers} layers\ndominant: {dom_cat}")
+
+    # 2. The widest-spanning community
+    if widest_comm and widest_comm not in chosen:
+        n_layers = len(comm_layers[widest_comm])
+        dom_cat = comm_cats[widest_comm].most_common(1)[0][0] if comm_cats[widest_comm] else "?"
+        _add(widest_comm, f"Most cross-layer\ncommunity #{widest_comm}\nspans {n_layers} / {len(blocks_per_layer)} layers\ndominant: {dom_cat}")
+
+    # 3. The most focused community
+    if focused_comm and focused_comm not in chosen:
+        dom_cat = comm_cats[focused_comm].most_common(1)[0][0] if comm_cats[focused_comm] else "?"
+        dom_count = comm_cats[focused_comm].most_common(1)[0][1] if comm_cats[focused_comm] else 0
+        total = sum(comm_cats[focused_comm].values()) or 1
+        _add(focused_comm, f"Most focused region\ncommunity #{focused_comm}\n{dom_count}/{total} experts\nin {dom_cat}")
+
+    # Render annotations — square-box style, distinct from expert round-box+arrow
+    bbox = dict(boxstyle="square,pad=0.45", edgecolor="#777777",
+                linewidth=0.7, alpha=0.93, linestyle="--")
+    arrow = dict(arrowstyle="-", color="#777777",
+                 connectionstyle="arc3,rad=0", linewidth=0.6,
+                 linestyle="--")
+
+    for mid_L, blk, side, y_off, text in annotations:
+        cx = 0.05 + (blk["start_ei"] + blk["end_ei"]) / 2 * ew_per_expert
+        ey = ys[mid_L]
+        xytext = (0.94, ey + y_off) if side == "right" else (0.06, ey + y_off)
+        b = bbox.copy()
+        b["facecolor"] = _lighten(blk["color"], 0.88)
+        b["edgecolor"] = blk["color"]
+        ax.annotate(text, xy=(cx, ey), xytext=xytext,
+                    fontsize=4.2, ha="center", va="center",
+                    color="#333333", bbox=b, arrowprops=arrow, zorder=10)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Flow / pathway-level callouts
+# ═══════════════════════════════════════════════════════════════════════
+
+def _draw_flow_callouts(ax, flows_filtered, top3_set, blocks_per_layer, ys, ew_per_expert):
+    """Annotate 2 key inter-layer flow pathways."""
+    if not flows_filtered:
+        return
+
+    bbox = dict(boxstyle="round,pad=0.5,rounding_size=0.4",
+                edgecolor="#555555", linewidth=0.6, alpha=0.94)
+    arrow = dict(arrowstyle="-|>", color="#555555",
+                 connectionstyle="arc3,rad=0.15", linewidth=0.7)
+
+    # Pick the single strongest flow overall
+    best = max(flows_filtered, key=lambda f: f[3])
+    L, fi, ti, weight, fc, tc = best
+    blk_from = blocks_per_layer[L][fi]
+    blk_to = blocks_per_layer[L + 1][ti]
+
+    # Find dominant categories for source and target
+    from_cat = blk_from.get("color", "#888")
+    to_cat = blk_to.get("color", "#888")
+
+    cx_from = 0.05 + (blk_from["start_ei"] + blk_from["end_ei"]) / 2 * ew_per_expert
+    cx_to = 0.05 + (blk_to["start_ei"] + blk_to["end_ei"]) / 2 * ew_per_expert
+    # Midpoint of the flow ribbon
+    mx = (cx_from + cx_to) / 2
+    my = (ys[L] + ys[L + 1]) / 2
+
+    text = (f"Strongest flow: L{L:02d}→L{L+1:02d}\n"
+            f"community {blk_from['comm']} → {blk_to['comm']}\n"
+            f"weight = {weight:.3f}")
+    b = bbox.copy()
+    b["facecolor"] = _lighten(fc, 0.82)
+    b["edgecolor"] = fc
+    ax.annotate(text, xy=(mx, my), xytext=(0.96, my),
+                fontsize=4.5, ha="center", va="center",
+                color="#222222", bbox=b, arrowprops=arrow, zorder=11)
+
+    # Pick a notable cross-category flow (if different categories)
+    for f2 in flows_filtered:
+        L2, fi2, ti2, w2, fc2, tc2 = f2
+        if fc2 != tc2:  # cross-category
+            blk_f2 = blocks_per_layer[L2][fi2]
+            blk_t2 = blocks_per_layer[L2 + 1][ti2]
+            cx2 = (0.05 + (blk_f2["start_ei"] + blk_f2["end_ei"]) / 2 * ew_per_expert
+                   + 0.05 + (blk_t2["start_ei"] + blk_t2["end_ei"]) / 2 * ew_per_expert) / 2
+            my2 = (ys[L2] + ys[L2 + 1]) / 2
+            text2 = (f"Cross-category shift\nL{L2:02d}: comm {blk_f2['comm']} → comm {blk_t2['comm']}\n"
+                     f"weight = {w2:.3f}")
+            b2 = bbox.copy()
+            b2["facecolor"] = _lighten(fc2, 0.85)
+            b2["edgecolor"] = fc2
+            ax.annotate(text2, xy=(cx2, my2), xytext=(0.04, my2),
+                        fontsize=4.5, ha="center", va="center",
+                        color="#222222", bbox=b2, arrowprops=arrow, zorder=11)
+            break
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Statistics summary box
+# ═══════════════════════════════════════════════════════════════════════
+
+def _draw_stats_box(ax):
+    """Draw a summary statistics line centered at the top of the figure."""
+    stats_text = (
+        "10,240 experts (40 layers × 256)  ·  "
+        "1,182 community blocks  ·  "
+        "30 brain regions  ·  "
+        "4,893 block flows → 1,170 shown  ·  "
+        "6 categories × 31 dims"
+    )
+    bbox = dict(boxstyle="round,pad=0.35,rounding_size=0.01",
+                facecolor="#f8f8f8", edgecolor="#cccccc",
+                linewidth=0.5, alpha=0.90)
+    ax.text(0.5, 1.008, stats_text, transform=ax.transAxes,
+            fontsize=5.2, ha="center", va="bottom",
+            color="#555555", bbox=bbox, zorder=12)
 def _lighten(hex_color: str, amount: float) -> str:
     """Blend a hex color toward white. amount in [0,1]; 0=unchanged, 1=white."""
     h = hex_color.lstrip("#")
@@ -545,10 +746,11 @@ def main():
     flows = compute_block_flows(blocks_per_layer, expert_block, cooc)
     print(f"  {len(flows)} block-to-block flows")
 
+
     print("Rendering...")
     fig, ax = plt.subplots(figsize=(FIG_W, FIG_H), facecolor="white")
     ax.set_xlim(0.02, 0.98)
-    ax.set_ylim(0.10, 0.97)    # bottom 10% reserved for centered legend
+    ax.set_ylim(0.10, 0.97)
     ax.axis("off")
     ax.set_facecolor("#FCFCFC")
 
