@@ -132,3 +132,33 @@ Two of five hard criteria not met, but replaced by stronger findings:
    category-first selectivity-based method is correct approach
 4. FDR: 88.5% of expert-dimension pairs show significant selectivity at FDR<0.05
 5. Top experts: social_presence L08/E069 r=+0.807, dialogue_ratio L??/E?? r=+0.906
+
+
+* Trajectory Analysis (2026-07-22)
+
+** Method
+- Per-sample per-layer modal expert from unit_freq_cache argmax → (9388, 40) trajectory matrix
+- Hamming distance between sample trajectories
+- Per-dimension: consensus paths (hi vs lo quartile), path divergence, permutation test (1000 shuffles)
+- Distance correlation: Spearman r between trajectory distance and dim-score distance (2000 subsample)
+- UMAP + KMeans clustering on trajectory distance, per-cluster dim enrichment z-scores
+- Shuffle null: within-layer expert ID permutation → null trajectory distribution
+
+** Key Results
+- Consensus path divergence: 31/31 dims significant at p<0.01
+  - Top: dialogue_ratio (0.575), social_presence (0.525), care_harm (0.525)
+  - Interpretation: high vs low samples on each dim take substantially different expert paths (~25-57% of layers differ)
+- Distance correlation: all 31 dims significant (p<0.001), mean |r|=0.137
+  - Top: factual_density (r=0.394), tom_emotion (r=0.349), tom_overall (r=0.338)
+  - Interpretation: trajectory similarity weakly but systematically predicts cognitive-dimension similarity
+- Clustering: 30 trajectory clusters map to cognitive categories
+  - ToM gets 8 clusters, epistemic 5, moral 6, narrative 4, emotion 3
+  - Some "anti-epistemic" clusters (low factual/logical = narrative/emotional content)
+- Shuffle null coherence ratio: 0.949 (real trajectories ~5% more coherent than null)
+
+** New Files
+- src/brainscope/act2/trajectory.py
+- scripts/act2_trajectory.py
+- ~/data_brainScope/atlas/trajectory_matrix.npy (9388×40 int32)
+- ~/data_brainScope/atlas/trajectory_distance.npy (9388×9388 float32)
+- ~/data_brainScope/atlas/trajectory_results.npz
