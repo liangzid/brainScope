@@ -46,6 +46,13 @@ def load_results(ds_name: str):
 def main():
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
+    # Display names for figure titles.
+    display_names = {
+        "social_chem": "Social Chemistry 101",
+        "mftc": "Moral Foundations Twitter Corpus",
+        "goemotions": "GoEmotions",
+    }
+
     datasets = ["social_chem", "goemotions", "mftc"]
     all_probe = {}
     all_cv = {}
@@ -71,7 +78,8 @@ def main():
             plot_cross_validation(
                 cv,
                 FIGURES_DIR / f"act1_cv_{ds_name}.pdf",
-                title=f"Cross-Validation — {ds_name}",
+                title=f"Cross-validation of expert attribution, "
+                      f"{display_names.get(ds_name, ds_name)}",
             )
             print(f"Generated CV plot for {ds_name}")
 
