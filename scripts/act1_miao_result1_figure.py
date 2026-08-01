@@ -107,10 +107,23 @@ def draw_heatmap(
     labels = [f"N{n}" for n in order]
     ax.set_xticks(range(len(order)), labels)
     ax.set_yticks(range(len(order)), labels)
+    ax.set_xticks(np.arange(-0.5, len(order), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(order), 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=1.2)
+    ax.tick_params(which="minor", length=0)
     ax.set_title(title, fontsize=11, pad=8)
     for i in range(mat.shape[0]):
         for j in range(mat.shape[1]):
-            ax.text(j, i, f"{mat[i, j]:.2f}", ha="center", va="center", fontsize=7)
+            text_color = "black" if mat[i, j] > 0.78 else "white"
+            ax.text(
+                j,
+                i,
+                f"{mat[i, j]:.2f}",
+                ha="center",
+                va="center",
+                fontsize=7,
+                color=text_color,
+            )
     return im
 
 
@@ -232,7 +245,8 @@ def draw_timeseries(
 
     (rating_line,) = ax.plot(x, rating, color="black", lw=1.4, label="Human rating")
     ax.set_xlabel("Timepoint index")
-    ax.set_ylabel("Human rating (0-100)")
+    ax.set_ylabel("Human rating (0-100)", labelpad=8)
+    ax.grid(alpha=0.3, lw=0.5)
 
     ax2 = ax.twinx()
     (align_line,) = ax2.plot(
@@ -242,7 +256,7 @@ def draw_timeseries(
         lw=1.4,
         label="Path alignment (z)",
     )
-    ax2.set_ylabel("Path alignment (z)")
+    ax2.set_ylabel("Path alignment (z)", labelpad=8)
 
     valid = ~np.isnan(alignment) & ~np.isnan(rating)
     r = np.nan
@@ -253,7 +267,8 @@ def draw_timeseries(
         handles=[rating_line, align_line],
         loc="upper right",
         fontsize=8,
-        frameon=False,
+        frameon=True,
+        framealpha=0.85,
     )
     ax.text(
         0.02,
@@ -263,6 +278,7 @@ def draw_timeseries(
         fontsize=8,
         va="bottom",
         ha="left",
+        bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="0.7", alpha=0.85),
     )
     return ax2
 
