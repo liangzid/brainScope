@@ -226,11 +226,15 @@ def draw_timeseries(
     ax: plt.Axes,
     trace: pd.DataFrame,
     title: str,
+    inverted: bool = False,
 ) -> None:
     """Draw raw rating (left axis) and path alignment (right axis).
 
     Uses the timepoint index as the x axis so situations with dense
     ratings are not compressed, and shades the high/low rating terciles.
+    If inverted=True, additionally draws the flipped alignment curve
+    (used for the social panel to show that anti-tracking follows the
+    rating after inversion).
     """
     x = np.arange(len(trace), dtype=float)
     rating = trace["rating"].values
@@ -249,13 +253,21 @@ def draw_timeseries(
     ax.grid(alpha=0.3, lw=0.5)
 
     ax2 = ax.twinx()
+    alignment_z = zscore(alignment)
     (align_line,) = ax2.plot(
-        x,
-        zscore(alignment),
-        color="#1f77b4",
-        lw=1.4,
-        label="Path alignment (z)",
+        x, alignment_z, color="#1f77b4", lw=1.4, label="Path alignment (z)"
     )
+    lines = [rating_line, align_line]
+    if inverted:
+        (invert_line,) = ax2.plot(
+            x,
+            -alignment_z,
+            color="#ff7f0e",
+            lw=1.2,
+            ls="--",
+            label="Inverted path alignment (-z)",
+        )
+        lines.append(invert_line)
     ax2.set_ylabel("Path alignment (z)", labelpad=8)
 
     valid = ~np.isnan(alignment) & ~np.isnan(rating)
@@ -264,16 +276,19 @@ def draw_timeseries(
         r, _ = pearsonr(alignment[valid], rating[valid])
     ax.set_title(title, fontsize=11, pad=8)
     ax.legend(
-        handles=[rating_line, align_line],
+        handles=lines,
         loc="upper right",
         fontsize=8,
         frameon=True,
         framealpha=0.85,
     )
+    note = f"r = {r:.2f} (smoothed)" if np.isfinite(r) else "r = n/a"
+    if inverted and np.isfinite(r):
+        note += f"\ninverted r = {-r:.2f}"
     ax.text(
         0.02,
         0.02,
-        f"r = {r:.2f} (smoothed)" if np.isfinite(r) else "r = n/a",
+        note,
         transform=ax.transAxes,
         fontsize=8,
         va="bottom",
@@ -350,6 +365,7 @@ def build_figure(df: pd.DataFrame) -> Path:
         ax_d,
         traces[(6, 6)],
         "(d) Social pathway is context-dependent (N6, S6)",
+        inverted=True,
     )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
