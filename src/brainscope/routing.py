@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 import torch
 from tqdm import tqdm
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
+from transformers import AutoConfig
 
 from brainscope.miao2025 import text_word_spans
 
@@ -109,7 +110,14 @@ def load_causal_lm(model_id: str, dtype: str = "bfloat16", device_map: str = "au
         _patch_transformers_remote_compatibility()
     torch_dtype = getattr(torch, dtype)
     tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
-    model = AutoModelForCausalLM.from_pretrained(
+    config = AutoConfig.from_pretrained(model_id, trust_remote_code=True)
+    architectures = getattr(config, "architectures", []) or []
+    auto_cls = (
+        AutoModelForImageTextToText
+        if any("ConditionalGeneration" in arch for arch in architectures)
+        else AutoModelForCausalLM
+    )
+    model = auto_cls.from_pretrained(
         model_id,
         trust_remote_code=True,
         torch_dtype=torch_dtype,
@@ -121,8 +129,57 @@ def load_causal_lm(model_id: str, dtype: str = "bfloat16", device_map: str = "au
     if is_remote_code_model:
         _patch_remote_output_capture(model)
         _patch_remote_load_balancing_loss(model)
+    _install_router_capture_hooks(model)
     model.eval()
     return tokenizer, model
+
+
+def _install_router_capture_hooks(model) -> None:
+    """Capture router logits with forward hooks for architectures whose forward
+    does not expose ``output_router_logits`` (Mistral4, Gemma4, GLM-4.7-Flash).
+
+    The captured tensors are stored on the model as
+    ``model._brainscope_router_capture = (captured, handles)`` where ``captured``
+    holds ``(layer_idx, logits_tensor)`` pairs in forward order.
+    """
+    captured: list[tuple[int, torch.Tensor]] = []
+    handles: list[Any] = []
+
+    def make_hook(layer_idx: int):
+        def forward_hook(module, args, output):
+            del module, args
+            tensor = output[0] if isinstance(output, (tuple, list)) else output
+            if tensor is not None:
+                captured.append((layer_idx, tensor.detach().float().cpu()))
+        return forward_hook
+
+    model_type = getattr(model.config, "model_type", "")
+    if model_type in ("mistral4", "glm4_moe_lite"):
+        text_model = model.model
+        hook_kind = "gate"
+    elif model_type == "mistral3":
+        text_model = model.model.language_model
+        hook_kind = "gate"
+    elif "gemma4" in model_type:
+        text_model = model.model.language_model
+        hook_kind = "proj"
+    else:
+        text_model = None
+        hook_kind = None
+
+    if text_model is not None:
+        for idx, layer in enumerate(text_model.layers):
+            if hook_kind == "gate":
+                mlp = getattr(layer, "mlp", None)
+                if mlp is not None and hasattr(mlp, "gate"):
+                    handles.append(mlp.gate.register_forward_hook(make_hook(idx)))
+            elif hook_kind == "proj":
+                router = getattr(layer, "router", None)
+                if router is not None and hasattr(router, "proj"):
+                    handles.append(router.proj.register_forward_hook(make_hook(idx)))
+
+    if captured or handles:
+        setattr(model, "_brainscope_router_capture", (captured, handles))
 
 
 def _model_uses_remote_code(model_id: str) -> bool:
@@ -204,17 +261,32 @@ def extract_text_routing(
     device = next(model.parameters()).device
     model_inputs = {key: value.to(device) for key, value in encoded.items()}
 
-    with torch.inference_mode():
-        outputs = model(
-            **model_inputs,
-            labels=model_inputs["input_ids"],
-            output_router_logits=True,
-            return_dict=True,
+    capture_state = getattr(model, "_brainscope_router_capture", None)
+    if capture_state is not None:
+        captured, _handles = capture_state
+        captured.clear()
+        with torch.inference_mode():
+            model(
+                **model_inputs,
+                labels=model_inputs["input_ids"],
+                return_dict=True,
+            )
+        router_layers = _as_layer_router_list(
+            [tensor for _, tensor in sorted(captured, key=lambda item: item[0])]
         )
+    else:
+        with torch.inference_mode():
+            outputs = model(
+                **model_inputs,
+                labels=model_inputs["input_ids"],
+                output_router_logits=True,
+                return_dict=True,
+            )
+        router_layers = _as_layer_router_list(getattr(outputs, "router_logits", None))
 
-    router_layers = _as_layer_router_list(getattr(outputs, "router_logits", None))
-    expert_selection_fn = getattr(getattr(model.config, "text_config", model.config), "expert_selection_fn", None)
-    config_top_k = getattr(getattr(model.config, "text_config", model.config), "num_experts_per_tok", None)
+    text_config = getattr(model.config, "text_config", model.config)
+    expert_selection_fn = getattr(text_config, "expert_selection_fn", None)
+    config_top_k = getattr(text_config, "num_experts_per_tok", None) or getattr(text_config, "top_k_experts", None)
     top_k = int(top_k or config_top_k or 8)
 
     extra_meta = extra_meta or {}
