@@ -77,11 +77,14 @@ TARGETS = ["tom", "social"]
 QWEN_DIR = (
     Path.home() / "data_brainScope" / "stage1" / "Qwen3.6-35B-A3B_direct36_timepoints"
 )
-STDMOE_DIR = (
-    Path.home()
-    / "data_brainScope"
-    / "stage1"
-    / "StdMoE_1b4b_130B_direct36_timepoints_v2"
+GEMMA_DIR = (
+    Path.home() / "data_brainScope" / "stage1" / "Gemma-4-26B-A4B_direct36_timepoints"
+)
+GPTOSS_DIR = (
+    Path.home() / "data_brainScope" / "stage1" / "gpt-oss-120b_direct36_timepoints"
+)
+MISTRAL_DIR = (
+    Path.home() / "data_brainScope" / "stage1" / "Mistral-Small-4-119B-2603_direct36_timepoints"
 )
 EXPERT_DIR = (
     Path.home() / "data_brainScope" / "expert_path" / "Qwen3.6-35B-A3B_full72"
@@ -91,7 +94,9 @@ EXPERT_DIR = (
 TOM = "#D55E00"
 SOCIAL = "#0072B2"
 QWEN = "#009E73"
-STDMOE = "#E69F00"
+GEMMA = "#0072B2"
+GPTOSS = "#CC79A7"
+MISTRAL = "#E69F00"
 SHARED = "#CC79A7"
 GRAY = "#7f7f7f"
 NEGATIVE = "#56B4E9"
@@ -127,9 +132,9 @@ def load_qwen_timepoints() -> pd.DataFrame:
     return pd.read_parquet(QWEN_DIR / "timepoint_prefix_features.parquet")
 
 
-def load_stdmoe_timepoints() -> pd.DataFrame:
-    """Load the StdMoE direct36 per-timepoint routing summary table."""
-    return pd.read_parquet(STDMOE_DIR / "timepoint_prefix_features.parquet")
+def load_model_timepoints(stage_dir: Path) -> pd.DataFrame:
+    """Load one model's direct36 per-timepoint routing summary table."""
+    return pd.read_parquet(stage_dir / "timepoint_prefix_features.parquet")
 
 
 def per_situation_r(
@@ -319,25 +324,28 @@ def draw_panel_a(ax: plt.Axes, df: pd.DataFrame) -> None:
     )
 
 
-def draw_panel_b(ax: plt.Axes, qwen: pd.DataFrame, stdmoe: pd.DataFrame) -> None:
-    """(b) Cross-model replication of the entropy-SD signature and margin flip."""
-    models = [
-        ("Qwen3.6-35B-A3B", qwen, QWEN),
-        ("StdMoE-1b4b", stdmoe, STDMOE),
-    ]
+def draw_panel_b(ax: plt.Axes, model_dfs: dict[str, pd.DataFrame]) -> None:
+    """(b) Cross-model replication of the entropy-SD signature and margin."""
+    model_colors = {
+        "Qwen3.6-35B-A3B": (QWEN, "Qwen3.6"),
+        "Gemma-4-26B-A4B": (GEMMA, "Gemma-4"),
+        "gpt-oss-120b": (GPTOSS, "gpt-oss-120b"),
+        "Mistral-Small-4-119B-2603": (MISTRAL, "Mistral-4"),
+    }
+    models = [(name, model_dfs[name], model_colors[name][0], model_colors[name][1]) for name in model_dfs]
     features = [
         ("prefix_entropy_std", "Entropy SD"),
         ("prefix_margin_mean", "Margin mean"),
     ]
     rows = []
-    for mname, mdf, mcolor in models:
+    for mname, mdf, mcolor, mshort in models:
         for feat, flabel in features:
             rs = per_situation_r(mdf, feat, "current_tom")["r"].values
-            rows.append((mname, flabel, rs, mcolor))
+            rows.append((mshort, flabel, rs, mcolor))
 
     y_pos = np.arange(len(rows))
     ax.axvline(0, color=GRAY, lw=0.7, ls="--")
-    for y, (mname, flabel, rs, color) in zip(y_pos, rows):
+    for y, (mshort, flabel, rs, color) in zip(y_pos, rows):
         s = fisher_summary(rs)
         marker = "o" if flabel == "Entropy SD" else "s"
         ax.errorbar(
@@ -346,34 +354,22 @@ def draw_panel_b(ax: plt.Axes, qwen: pd.DataFrame, stdmoe: pd.DataFrame) -> None
             ecolor=color, elinewidth=1.0, capsize=2.0,
         )
         ax.text(
-            0.985, y, f"{s['mean']:+.2f}  p={s['p']:.1e}",
-            transform=ax.get_yaxis_transform(), ha="right", va="center",
+            1.33, y, f"{s['mean']:+.2f}  p={s['p']:.1e}",
+            ha="right", va="center",
             fontsize=5.5, color=color,
         )
     ax.set_yticks(y_pos)
-    ax.set_yticklabels([f"{m} / {f}" for m, f, _, _ in rows])
+    ax.set_yticklabels([f"{m} / {f}" for m, f, _, _ in rows], fontsize=5.3)
     ax.set_ylim(-0.5, len(rows) - 0.5)
-    ax.set_xlim(-1.15, 1.1)
-    ax.set_xlabel("Mean within-situation Pearson r vs ToM (95% CI)")
-    ax.plot([], [], "o", color=QWEN, label="Qwen3.6-35B-A3B")
-    ax.plot([], [], "s", color=STDMOE, label="StdMoE-1b4b")
+    ax.set_xlim(-1.15, 1.5)
+    ax.set_xlabel("Mean within-situation r vs ToM (95% CI, N = 36)")
+    for mname, mdf, mcolor, mshort in models:
+        ax.plot([], [], "o", color=mcolor, label=mshort)
     ax.legend(
-        loc="lower right", bbox_to_anchor=(0.99, 0.04),
-        frameon=False, fontsize=5, handlelength=1.0,
+        loc="lower left", bbox_to_anchor=(0.02, 0.03),
+        frameon=False, fontsize=4.8, handlelength=1.0, ncol=2,
     )
     ax.axhline(1.5, color=GRAY, lw=0.5, ls=":")
-    ax.text(
-        -1.12, 1.5, "variance signature replicates",
-        fontsize=5.5, color="#444444", va="center", ha="left", fontweight="bold",
-    )
-    ax.text(
-        -1.12, 3.25, "margin signature flips sign",
-        fontsize=5.5, color="#444444", va="center", ha="left", fontweight="bold",
-    )
-    ax.text(
-        0.99, 0.985, "N = 36 situations per model",
-        transform=ax.transAxes, ha="right", va="top", fontsize=5.5, color=GRAY,
-    )
 
 
 def draw_panel_c(ax: plt.Axes, df: pd.DataFrame) -> None:
@@ -705,7 +701,12 @@ def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
 def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
     """Assemble and save the 3x3 Miao2025 Result 1 figure."""
     qwen = load_qwen_timepoints()
-    stdmoe = load_stdmoe_timepoints()
+    model_dfs = {
+        "Qwen3.6-35B-A3B": qwen,
+        "Gemma-4-26B-A4B": load_model_timepoints(GEMMA_DIR),
+        "gpt-oss-120b": load_model_timepoints(GPTOSS_DIR),
+        "Mistral-Small-4-119B-2603": load_model_timepoints(MISTRAL_DIR),
+    }
     vectors = load_expert_vectors()
 
     fig = plt.figure(figsize=(7.08, 8.7))
@@ -715,7 +716,7 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
     )
     panels = [
         (0, 0, draw_panel_a, (qwen,), "a"),
-        (0, 1, draw_panel_b, (qwen, stdmoe), "b"),
+        (0, 1, draw_panel_b, (model_dfs,), "b"),
         (0, 2, draw_panel_c, (qwen,), "c"),
         (1, 0, draw_panel_d, (), "d"),
         (1, 1, draw_panel_e, (), "e"),
@@ -753,6 +754,12 @@ def main() -> None:
     out_pdf = args.out_dir / "fig1_miao_path_similarity_3x3.pdf"
     out_png = args.out_dir / "fig1_miao_path_similarity_3x3.png"
     build_figure(out_pdf, out_png, dpi=args.dpi)
+    # The LaTeX source references the non-suffixed filename; keep both in sync.
+    build_figure(
+        args.out_dir / "fig1_miao_path_similarity.pdf",
+        args.out_dir / "fig1_miao_path_similarity.png",
+        dpi=args.dpi,
+    )
     print(f"Saved: {out_pdf}")
     print(f"Saved: {out_png}")
 
