@@ -227,6 +227,9 @@ def draw_timeseries(
     trace: pd.DataFrame,
     title: str,
     inverted: bool = False,
+    note_fontsize: float = 8.0,
+    legend_fontsize: float = 8.0,
+    show_legend: bool = True,
 ) -> None:
     """Draw raw rating (left axis) and path alignment (right axis).
 
@@ -255,7 +258,7 @@ def draw_timeseries(
     ax2 = ax.twinx()
     alignment_z = zscore(alignment)
     (align_line,) = ax2.plot(
-        x, alignment_z, color="#1f77b4", lw=1.4, label="Path alignment (z)"
+        x, alignment_z, color="#0072B2", lw=1.4, label="Path alignment (z)"
     )
     lines = [rating_line, align_line]
     if inverted:
@@ -275,13 +278,14 @@ def draw_timeseries(
     if valid.sum() > 10:
         r, _ = pearsonr(alignment[valid], rating[valid])
     ax.set_title(title, fontsize=11, pad=8)
-    ax.legend(
-        handles=lines,
-        loc="upper right",
-        fontsize=8,
-        frameon=True,
-        framealpha=0.85,
-    )
+    if show_legend:
+        ax.legend(
+            handles=lines,
+            loc="upper right",
+            fontsize=legend_fontsize,
+            frameon=True,
+            framealpha=0.85,
+        )
     note = f"r = {r:.2f} (smoothed)" if np.isfinite(r) else "r = n/a"
     if inverted and np.isfinite(r):
         note += f"\ninverted r = {-r:.2f}"
@@ -290,7 +294,7 @@ def draw_timeseries(
         0.02,
         note,
         transform=ax.transAxes,
-        fontsize=8,
+        fontsize=note_fontsize,
         va="bottom",
         ha="left",
         bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="0.7", alpha=0.85),
