@@ -226,6 +226,44 @@ def load_similarity_matrix(path: Path) -> pd.DataFrame:
     return df.set_index("narrative")
 
 
+def cross_dimension_matrices(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Same-dimension and cross-dimension narrative similarity matrices.
+
+    Builds a per-narrative mean activation vector over the union of the 40 ToM
+    and 40 social pathway experts, then returns (ToM-ToM, social-social,
+    ToM-social) Pearson similarity matrices indexed by narrative.
+    """
+    tom_exp = load_expert_list("tom")
+    soc_exp = load_expert_list("social")
+    union = sorted(set(tom_exp) | set(soc_exp))
+    pos = {e: i for i, e in enumerate(union)}
+    tom_idx = [pos[e] for e in tom_exp]
+    soc_idx = [pos[e] for e in soc_exp]
+
+    def narrative_vectors(experts, positions):
+        out = {}
+        for nar, g in df.groupby("narrative"):
+            vec = np.zeros(len(union))
+            acts = g[[f"e{e}" for e in experts]].values.astype(float)
+            vec[positions] = acts.mean(axis=0)
+            out[int(nar)] = vec
+        return out
+
+    tom_vec = narrative_vectors(tom_exp, tom_idx)
+    soc_vec = narrative_vectors(soc_exp, soc_idx)
+    nars = sorted(tom_vec)
+
+    # Simpler explicit construction to keep the semantics clear.
+    def build(vec_a, vec_b):
+        return pd.DataFrame(
+            [[pearsonr(vec_a[i], vec_b[j])[0] for j in nars] for i in nars],
+            index=nars,
+            columns=[f"narrative{n}" for n in nars],
+        )
+
+    return build(tom_vec, tom_vec), build(soc_vec, soc_vec), build(tom_vec, soc_vec)
+
+
 def upper_triangle(matrix: pd.DataFrame) -> np.ndarray:
     """Off-diagonal upper-triangle similarity values."""
     vals = matrix.drop(columns=["narrative"], errors="ignore").values.astype(float)
@@ -304,7 +342,7 @@ def draw_panel_a(ax: plt.Axes, df: pd.DataFrame) -> None:
         )
         stars = "***" if s["p"] < 1e-4 else ("**" if s["p"] < 1e-2 else ("*" if s["p"] < 0.05 else "n.s."))
         ax.text(
-            1.27, y, f"{s['mean']:+.2f}{stars}",
+            1.27, y, f"{s['mean']:+.2f} {stars}",
             ha="right", va="center",
             fontsize=6.5, color="black", fontweight="bold",
             path_effects=[patheffects.withStroke(linewidth=2.5, foreground="white")],
@@ -312,11 +350,16 @@ def draw_panel_a(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax.axhline(2.5, color=GRAY, lw=0.5, ls=":")
     ax.axvline(0, color=GRAY, lw=0.7, ls="--", zorder=1)
     ax.set_yticks(y_pos)
-    tick_labels = [
-        f"{'ToM' if r[0] == 'ToM' else 'Social'} {FEAT_SHORT[i % 3]}"
-        for i, r in enumerate(rows)
-    ]
+    feat_short = {"prefix_entropy_mean": "EntM", "prefix_entropy_std": "EntSD", "prefix_margin_mean": "Marg"}
+    tick_labels = []
+    tick_colors = []
+    for target, feat, _ in rows:
+        tick_labels.append(f"{'ToM' if target == 'ToM' else 'Soc'}·{feat_short[feat]}")
+        tick_colors.append(TOM if target == "ToM" else SOCIAL)
     ax.set_yticklabels(tick_labels, fontsize=6)
+    for tick, color in zip(ax.get_yticklabels(), tick_colors):
+        tick.set_color(color)
+        tick.set_fontweight("bold")
     ax.set_ylim(-0.5, len(rows) - 0.5)
     ax.set_xlim(-1.1, 1.32)
     ax.set_xlabel("Mean within-situation Pearson r (95% CI)")
@@ -425,12 +468,15 @@ def draw_panel_c(ax: plt.Axes, df: pd.DataFrame) -> None:
 
 def draw_heatmap(
     ax: plt.Axes, matrix: pd.DataFrame, order: list[int],
-    vmin: float, vmax: float, title: str,
+    vmin: float, vmax: float, title: str, x_every_other: bool = False,
+    cmap: str = "Blues",
 ) -> None:
     """One 8x8 similarity heatmap with numeric annotations."""
     mat = matrix.loc[order, [f"narrative{n}" for n in order]].values
-    im = ax.imshow(mat, vmin=vmin, vmax=vmax, cmap="Blues", aspect="auto")
+    im = ax.imshow(mat, vmin=vmin, vmax=vmax, cmap=cmap, aspect="auto")
     labels = [f"N{n}" for n in order]
+    if x_every_other:
+        labels = [lab if i % 2 == 0 else "" for i, lab in enumerate(labels)]
     ax.set_xticks(range(len(order)), labels, fontsize=4.5)
     ax.tick_params(axis="x", labelsize=4.5, pad=1)
     ax.set_yticks(range(len(order)), labels, fontsize=4.8)
@@ -439,28 +485,35 @@ def draw_heatmap(
     ax.set_yticks(np.arange(-0.5, len(order), 1), minor=True)
     ax.grid(which="minor", color="white", linewidth=0.6, alpha=0.9)
     ax.tick_params(which="minor", length=0)
-    ax.set_title(title, fontsize=8.5, pad=3)
+    ax.text(
+        0.97, 0.97, title, transform=ax.transAxes,
+        fontsize=8, va="top", ha="right",
+        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
+    )
     return im
 
 
 def draw_panel_d(ax: plt.Axes) -> None:
-    """(d) Cross-narrative expert-path similarity matrices (ToM, social)."""
-    tom = load_similarity_matrix(EXPERT_DIR / "path_similarity_tom.csv")
-    soc = load_similarity_matrix(EXPERT_DIR / "path_similarity_social.csv")
+    """(d) Same-dimension and cross-dimension narrative path similarity."""
+    tom, soc, cross = cross_dimension_matrices(load_expert_vectors())
     order = cluster_narrative_order(tom)
-    vmin = min(tom.values.min(), soc.values.min())
-    vmax = 1.0
-    gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.10)
+    vmin = min(tom.values.min(), soc.values.min(), cross.values.min())
+    vmax = max(tom.values.max(), soc.values.max(), cross.values.max())
+    gs = GridSpecFromSubplotSpec(1, 3, subplot_spec=ax.get_subplotspec(), wspace=0.14)
     ax1 = ax.figure.add_subplot(gs[0, 0])
     ax2 = ax.figure.add_subplot(gs[0, 1])
-    im1 = draw_heatmap(ax1, tom, order, vmin, vmax, "ToM")
-    draw_heatmap(ax2, soc, order, vmin, vmax, "Social")
+    ax3 = ax.figure.add_subplot(gs[0, 2])
+    im1 = draw_heatmap(ax1, tom, order, vmin, vmax, "ToM", x_every_other=True, cmap="RdBu_r")
+    draw_heatmap(ax2, soc, order, vmin, vmax, "Social", x_every_other=True, cmap="RdBu_r")
+    draw_heatmap(ax3, cross, order, vmin, vmax, "ToM-Social", x_every_other=True, cmap="RdBu_r")
     ax2.set_yticklabels([])
-    cbar = ax.figure.colorbar(im1, ax=[ax1, ax2], shrink=0.74, pad=0.02)
+    ax3.set_yticklabels([])
+    cbar = ax.figure.colorbar(im1, ax=[ax1, ax2, ax3], shrink=0.74, pad=0.02)
     cbar.ax.tick_params(labelsize=6.5)
     cbar.set_label("Path similarity r", fontsize=7, labelpad=3)
     for a in (ax1, ax2):
         a.tick_params(labelsize=5.5)
+    ax3.tick_params(labelsize=5.5)
     ax.text(
         0.02, 0.03, "8 narratives, 72 situations",
         transform=ax.transAxes, fontsize=5.5, color=GRAY, va="bottom",
@@ -519,24 +572,37 @@ def draw_panel_f(ax: plt.Axes, qwen: pd.DataFrame) -> None:
 
     # Left: leave-one-narrative-out CV with 3-dim routing summaries vs lexicon.
     nars = sorted(qwen["narrative"].unique())
-    for target, tcol, color in [("ToM", "current_tom", TOM), ("Social", "current_social", SOCIAL)]:
-        lex = loocv_by_narrative(qwen, tcol, ["prefix_tokens"])
-        rt = loocv_by_narrative(qwen, tcol, FEATS)
-        xs = np.arange(len(nars))
-        ax1.plot(xs, [lex[n] for n in nars], ls="--", lw=1.1, color=color,
-                 marker="o", ms=4, alpha=0.8)
-        ax1.plot(xs, [rt[n] for n in nars], ls="-", lw=1.3, color=color,
-                 marker="o", ms=4)
-    ax1.axhline(0, color=GRAY, lw=0.5)
-    ax1.set_xticks(np.arange(len(nars)))
-    ax1.set_xticklabels([f"N{n}" for n in nars])
-    ax1.set_ylim(-1.0, 1.0)
-    ax1.set_xlabel("Held-out narrative", fontsize=7)
+    conditions = [
+        ("ToM", "current_tom", TOM, "routing"),
+        ("ToM", "current_tom", TOM, "lexical"),
+        ("Social", "current_social", SOCIAL, "routing"),
+        ("Social", "current_social", SOCIAL, "lexical"),
+    ]
+    ax1.axhline(0, color=GRAY, lw=0.8, ls="--", zorder=1)
+    for k, (label, tcol, color, kind) in enumerate(conditions):
+        cols = FEATS if kind == "routing" else ["prefix_tokens"]
+        rs = np.array([loocv_by_narrative(qwen, tcol, cols)[n] for n in nars])
+        s = fisher_summary(rs)
+        marker = "o" if kind == "routing" else "s"
+        ax1.errorbar(
+            [k], [s["mean"]],
+            yerr=[[s["mean"] - s["ci_lo"]], [s["ci_hi"] - s["mean"]]],
+            fmt=marker, ms=5.5, color=color, ecolor=color,
+            elinewidth=1.1, capsize=2.5, zorder=3,
+        )
+    ax1.set_xticks(np.arange(len(conditions)))
+    ax1.set_xticklabels(
+        ["ToM rout.", "ToM lex.", "Soc. rout.", "Soc. lex."],
+        fontsize=5.8,
+    )
+    ax1.set_ylim(-0.9, 1.0)
+    ax1.set_xlim(-0.5, 3.5)
+    ax1.set_xlabel("Held-out narrative condition", fontsize=7)
     ax1.set_ylabel("Cross-narrative r", fontsize=7)
-    ax1.plot([], [], ls="-", color=TOM, label="ToM routing")
-    ax1.plot([], [], ls="--", color=TOM, label="ToM lexical")
-    ax1.plot([], [], ls="-", color=SOCIAL, label="Social routing")
-    ax1.plot([], [], ls="--", color=SOCIAL, label="Social lexical")
+    ax1.plot([], [], "o", color=TOM, ms=5, label="ToM routing")
+    ax1.plot([], [], "s", color=TOM, ms=4, label="ToM lexical")
+    ax1.plot([], [], "o", color=SOCIAL, ms=5, label="Social routing")
+    ax1.plot([], [], "s", color=SOCIAL, ms=4, label="Social lexical")
     ax1.text(
         0.98, 0.97, "3-dim summaries",
         transform=ax1.transAxes, fontsize=7.5, va="top", ha="right",
@@ -588,26 +654,46 @@ def draw_panel_g(ax: plt.Axes, df: pd.DataFrame) -> None:
         .reset_index()
         .sort_values("layer")
     )
-    y = np.arange(len(agg))
-    colors = np.where(agg["mean_r"].values >= 0, POSITIVE, NEGATIVE)
-    ax.barh(y, agg["mean_r"].values, height=0.72, color=colors, alpha=0.88,
-            edgecolor="white", lw=0.4)
-    ax.axvline(0, color="black", lw=0.6)
-    for yi, row in zip(y, agg.itertuples()):
-        if abs(row.mean_r) < 0.05:
-            continue
-        ax.text(
-            0.53, yi, f"n={int(row.n)}",
-            va="center", ha="left", fontsize=4.2, color="black",
-            path_effects=[patheffects.withStroke(linewidth=1.8, foreground="white")],
+    pos = agg["mean_r"].values >= 0
+    colors = np.where(pos, POSITIVE, NEGATIVE)
+    ax.axhline(0, color=GRAY, lw=0.8, ls="--", zorder=1)
+    ax.scatter(
+        agg["layer"].values, agg["mean_r"].values,
+        s=8 + 10 * agg["n"].values, c=colors, alpha=0.85,
+        edgecolor="white", lw=0.4, zorder=3,
+    )
+    for _, row in agg.nlargest(3, "mean_r").iterrows():
+        ax.annotate(
+            f"L{int(row.layer)}", (int(row.layer), row.mean_r),
+            textcoords="offset points", xytext=(0, 7),
+            ha="center", fontsize=5.5, color="black",
         )
-    ax.set_yticks(y)
-    ax.set_yticklabels([str(int(l)) for l in agg["layer"]], fontsize=6)
-    ax.set_ylim(-0.6, len(agg) - 0.4)
-    ax.set_xlim(-0.6, 0.8)
-    ax.set_xticks([-0.4, -0.2, 0.0, 0.2, 0.4])
-    ax.set_xlabel("Mean ToM selectivity r (within-situation)", fontsize=7)
-    ax.set_ylabel("Layer", fontsize=7)
+    for _, row in agg.nsmallest(3, "mean_r").iterrows():
+        ax.annotate(
+            f"L{int(row.layer)}", (int(row.layer), row.mean_r),
+            textcoords="offset points", xytext=(0, 7),
+            ha="center", fontsize=5.5, color="black",
+        )
+    from scipy.stats import spearmanr
+    rho, p_val = spearmanr(agg["layer"], agg["mean_r"])
+    ax.text(
+        0.03, 0.03,
+        f"Spearman $\\rho$ = {rho:+.2f}, p = {p_val:.2f} (26 layers)",
+        transform=ax.transAxes, fontsize=5.8, va="bottom", ha="left",
+        color="black",
+        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
+    )
+    ax.set_xlim(-1, 41)
+    ax.set_ylim(-0.58, 0.42)
+    ax.set_xticks([1, 10, 20, 30, 40])
+    ax.set_xlabel("Layer", fontsize=7)
+    ax.set_ylabel("Mean ToM selectivity r", fontsize=7)
+    ax.plot([], [], "o", color=POSITIVE, label="Positive selectivity")
+    ax.plot([], [], "o", color=NEGATIVE, label="Negative selectivity")
+    ax.legend(
+        loc="upper center", bbox_to_anchor=(0.5, -0.14),
+        frameon=False, fontsize=6, ncol=2,
+    )
 
 
 def draw_panel_h(ax: plt.Axes, df: pd.DataFrame) -> None:
@@ -621,20 +707,50 @@ def draw_panel_h(ax: plt.Axes, df: pd.DataFrame) -> None:
     n_soc_only = int((soc_pos & ~tom_pos).sum())
     n_neither = 256 - n_tom_only - n_shared - n_soc_only
 
-    cats = ["Social-selective\nonly", "Shared\nToM + social", "ToM-selective\nonly"]
-    vals = [n_soc_only, n_shared, n_tom_only]
-    colors = [SOCIAL, SHARED, TOM]
-    bars = ax.barh(cats, vals, color=colors, alpha=0.9, height=0.65,
-                   edgecolor="white", lw=0.5)
-    for b, v in zip(bars, vals):
-        ax.text(
-            b.get_width() + 4, b.get_y() + b.get_height() / 2, str(v),
-            va="center", fontsize=7.5,
-        )
-    ax.set_xlim(0, 35)
+    y_pos = [1, 0]
+    cats = ["ToM-selective", "Social-selective"]
+    exclusive = [n_tom_only, n_soc_only]
+    mean_r_excl = [
+        float(sel_tom.loc[tom_pos & ~soc_pos, "r"].mean()),
+        float(sel_soc.loc[soc_pos & ~tom_pos, "r"].mean()),
+    ]
+    mean_r_shared_tom = float(sel_tom.loc[tom_pos & soc_pos, "r"].mean())
+    mean_r_shared_soc = float(sel_soc.loc[tom_pos & soc_pos, "r"].mean())
+
+    ax.barh(
+        y_pos, exclusive, height=0.62, color=[TOM, SOCIAL], alpha=0.9,
+        edgecolor="white", lw=0.5,
+    )
+    ax.barh(
+        y_pos, [n_shared, n_shared], left=exclusive, height=0.62,
+        color=SHARED, alpha=0.9, edgecolor="white", lw=0.5,
+        label="Shared (ToM + social)",
+    )
+    for yi, v in zip(y_pos, exclusive):
+        ax.text(v / 2, yi, f"{v}",
+                ha="center", va="center", fontsize=6.5, color="white", fontweight="bold")
+    for yi, v in zip(y_pos, [n_shared, n_shared]):
+        ax.text(v + n_shared / 2, yi, f"{v}",
+                ha="center", va="center", fontsize=6.5, color="black")
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(cats, fontsize=6.5)
+    ax.set_xlim(0, 70)
     ax.set_xlabel("Number of experts (of 256)", fontsize=7)
-    ax.set_xticks([0, 10, 20, 30])
-    ax.tick_params(axis="y", labelsize=6.5)
+    ax.set_xticks([0, 20, 40, 60])
+    ax.plot([], [], "s", color=TOM, ms=5, label="ToM-only")
+    ax.plot([], [], "s", color=SOCIAL, ms=5, label="Social-only")
+    ax.plot([], [], "s", color=SHARED, ms=5, label="Shared")
+    ax.legend(loc="upper right", frameon=False, fontsize=6)
+    ax.text(
+        0.02, 0.04,
+        f"{n_neither}/256 show no significant positive selectivity\n"
+        f"mean $\\bar{{r}}$: ToM-only {mean_r_excl[0]:.2f}, "
+        f"Social-only {mean_r_excl[1]:.2f}, "
+        f"Shared {mean_r_shared_tom:.2f} / {mean_r_shared_soc:.2f}",
+        transform=ax.transAxes, fontsize=5, va="bottom", ha="left",
+        color="black",
+        path_effects=[patheffects.withStroke(linewidth=1.8, foreground="white")],
+    )
 
 
 def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
