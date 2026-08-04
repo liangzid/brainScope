@@ -494,26 +494,23 @@ def draw_heatmap(
 
 
 def draw_panel_d(ax: plt.Axes) -> None:
-    """(d) Same-dimension and cross-dimension narrative path similarity."""
+    """(d) ToM same-dimension and ToM-social cross-dimension path similarity."""
     tom, soc, cross = cross_dimension_matrices(load_expert_vectors())
+    del soc
     order = cluster_narrative_order(tom)
-    vmin = min(tom.values.min(), soc.values.min(), cross.values.min())
-    vmax = max(tom.values.max(), soc.values.max(), cross.values.max())
-    gs = GridSpecFromSubplotSpec(1, 3, subplot_spec=ax.get_subplotspec(), wspace=0.14)
+    vmin = min(tom.values.min(), cross.values.min())
+    vmax = max(tom.values.max(), cross.values.max())
+    gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.16)
     ax1 = ax.figure.add_subplot(gs[0, 0])
     ax2 = ax.figure.add_subplot(gs[0, 1])
-    ax3 = ax.figure.add_subplot(gs[0, 2])
-    im1 = draw_heatmap(ax1, tom, order, vmin, vmax, "ToM", x_every_other=True, cmap="RdBu_r")
-    draw_heatmap(ax2, soc, order, vmin, vmax, "Social", x_every_other=True, cmap="RdBu_r")
-    draw_heatmap(ax3, cross, order, vmin, vmax, "ToM-Social", x_every_other=True, cmap="RdBu_r")
+    im1 = draw_heatmap(ax1, tom, order, vmin, vmax, "ToM-ToM", x_every_other=True, cmap="RdBu_r")
+    draw_heatmap(ax2, cross, order, vmin, vmax, "ToM-Social", x_every_other=True, cmap="RdBu_r")
     ax2.set_yticklabels([])
-    ax3.set_yticklabels([])
-    cbar = ax.figure.colorbar(im1, ax=[ax1, ax2, ax3], shrink=0.74, pad=0.02)
+    cbar = ax.figure.colorbar(im1, ax=[ax1, ax2], shrink=0.74, pad=0.02)
     cbar.ax.tick_params(labelsize=6.5)
     cbar.set_label("Path similarity r", fontsize=7, labelpad=3)
     for a in (ax1, ax2):
         a.tick_params(labelsize=5.5)
-    ax3.tick_params(labelsize=5.5)
     ax.text(
         0.02, 0.03, "8 narratives, 72 situations",
         transform=ax.transAxes, fontsize=5.5, color=GRAY, va="bottom",
@@ -522,124 +519,91 @@ def draw_panel_d(ax: plt.Axes) -> None:
 
 
 def draw_panel_e(ax: plt.Axes) -> None:
-    """(e) High- vs low-rating moment control, 28 paired narrative pairs."""
-    gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.35)
-    for k, target in enumerate(TARGETS):
-        axk = ax.figure.add_subplot(gs[0, k])
-        top = load_similarity_matrix(
-            EXPERT_DIR / f"path_similarity_control_top67_{target}.csv"
+    """(e) High- vs low-rating moment path similarity control (28 pairs)."""
+    conditions = [
+        ("ToM", "tom", TOM, "top"),
+        ("ToM", "tom", TOM, "bottom"),
+        ("Social", "social", SOCIAL, "top"),
+        ("Social", "social", SOCIAL, "bottom"),
+    ]
+    ax.axvline(1.5, color=GRAY, lw=0.8, ls=":", zorder=1)
+    for k, (label, target, color, cond) in enumerate(conditions):
+        mat = load_similarity_matrix(
+            EXPERT_DIR / f"path_similarity_control_{'top67' if cond == 'top' else 'bottom33'}_{target}.csv"
         )
-        bottom = load_similarity_matrix(
-            EXPERT_DIR / f"path_similarity_control_bottom33_{target}.csv"
+        vals = upper_triangle(mat)
+        s = fisher_summary(vals)
+        filled = "o" if cond == "top" else "s"
+        ax.errorbar(
+            [k], [s["mean"]],
+            yerr=[[s["mean"] - s["ci_lo"]], [s["ci_hi"] - s["mean"]]],
+            fmt=filled, ms=6, color=color, ecolor=color,
+            elinewidth=1.3, capsize=2.5, zorder=3,
         )
-        tv, bv = upper_triangle(top), upper_triangle(bottom)
-        color = TOM if target == "tom" else SOCIAL
-        rng = np.random.default_rng(0)
-        for i in range(len(tv)):
-            axk.plot(
-                [0, 1], [tv[i], bv[i]], color=GRAY, lw=0.5, alpha=0.18,
-                zorder=1,
-            )
-        st, sb = fisher_summary(tv), fisher_summary(bv)
-        z_t, z_b = np.arctanh(np.clip(tv, -0.9999, 0.9999)), np.arctanh(np.clip(bv, -0.9999, 0.9999))
-        t_stat, p_val = ttest_rel(z_t, z_b)
-        for x, s in [(0, st), (1, sb)]:
-            axk.errorbar(
-                [x], [s["mean"]],
-                yerr=[[s["mean"] - s["ci_lo"]], [s["ci_hi"] - s["mean"]]],
-                fmt="D", ms=6, color=color, ecolor=color, elinewidth=1.3,
-                capsize=2.5, zorder=3,
-            )
-        axk.set_xticks([0, 1])
-        axk.set_xticklabels(["Top 67%", "Bottom 33%"], fontsize=6, rotation=12)
-        axk.set_xlim(-0.3, 1.3)
-        axk.set_ylim(0.5, 1.03)
-        axk.set_yticks([0.6, 0.7, 0.8, 0.9, 1.0])
-        axk.set_ylabel("Pairwise path similarity r" if k == 0 else "", fontsize=7)
-        axk.text(
-            0.5, 1.03, "ToM" if target == "tom" else "Social",
-            transform=axk.transAxes, ha="center", va="bottom",
-            fontsize=8.5, fontweight="bold", color=color,
-        )
-    ax.axis("off")
+    ax.set_xticks(range(4))
+    ax.set_xticklabels(
+        ["ToM\nTop 67%", "ToM\nBottom 33%", "Social\nTop 67%", "Social\nBottom 33%"],
+        fontsize=5.8,
+    )
+    ax.set_xlim(-0.4, 3.4)
+    ax.set_ylim(0.5, 1.03)
+    ax.set_yticks([0.6, 0.7, 0.8, 0.9, 1.0])
+    ax.set_ylabel("Pairwise path similarity r", fontsize=7)
+    ax.plot([], [], "o", color=TOM, ms=5, label="ToM top 67%")
+    ax.plot([], [], "s", color=TOM, ms=4, label="ToM bottom 33%")
+    ax.plot([], [], "o", color=SOCIAL, ms=5, label="Social top 67%")
+    ax.plot([], [], "s", color=SOCIAL, ms=4, label="Social bottom 33%")
+    ax.legend(loc="lower right", frameon=False, fontsize=6)
+    ax.text(
+        0.02, 0.97, "28 narrative pairs, full72",
+        transform=ax.transAxes, fontsize=6, va="top", ha="left", color=GRAY,
+    )
 
 
 def draw_panel_f(ax: plt.Axes, qwen: pd.DataFrame) -> None:
-    """(f) 3-dim summaries do not transfer; 40-layer paths are stable."""
-    gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.38)
-    ax1 = ax.figure.add_subplot(gs[0, 0])
-    ax2 = ax.figure.add_subplot(gs[0, 1])
-
-    # Left: leave-one-narrative-out CV with 3-dim routing summaries vs lexicon.
+    """(f) 3-dim summaries do not transfer across narratives; 40-layer paths do."""
     nars = sorted(qwen["narrative"].unique())
     conditions = [
-        ("ToM", "current_tom", TOM, "routing"),
-        ("ToM", "current_tom", TOM, "lexical"),
-        ("Social", "current_social", SOCIAL, "routing"),
-        ("Social", "current_social", SOCIAL, "lexical"),
+        ("ToM", "current_tom", TOM, "routing", "o"),
+        ("ToM", "current_tom", TOM, "lexical", "s"),
+        ("Social", "current_social", SOCIAL, "routing", "o"),
+        ("Social", "current_social", SOCIAL, "lexical", "s"),
+        ("ToM", None, TOM, "path", "D"),
+        ("Social", None, SOCIAL, "path", "D"),
     ]
-    ax1.axhline(0, color=GRAY, lw=0.8, ls="--", zorder=1)
-    for k, (label, tcol, color, kind) in enumerate(conditions):
-        cols = FEATS if kind == "routing" else ["prefix_tokens"]
-        rs = np.array([loocv_by_narrative(qwen, tcol, cols)[n] for n in nars])
-        s = fisher_summary(rs)
-        marker = "o" if kind == "routing" else "s"
-        ax1.errorbar(
+    ax.axhline(0, color=GRAY, lw=0.8, ls="--", zorder=1)
+    for k, (label, tcol, color, kind, marker) in enumerate(conditions):
+        if kind == "path":
+            mat = load_similarity_matrix(EXPERT_DIR / f"path_similarity_{label.lower()}.csv")
+            vals = narrative_mean_similarity(mat).values.astype(float)
+        else:
+            cols = FEATS if kind == "routing" else ["prefix_tokens"]
+            vals = np.array([loocv_by_narrative(qwen, tcol, cols)[n] for n in nars])
+        s = fisher_summary(vals)
+        ax.errorbar(
             [k], [s["mean"]],
             yerr=[[s["mean"] - s["ci_lo"]], [s["ci_hi"] - s["mean"]]],
-            fmt=marker, ms=5.5, color=color, ecolor=color,
-            elinewidth=1.1, capsize=2.5, zorder=3,
+            fmt=marker, ms=5.5 if marker != "D" else 5, color=color,
+            ecolor=color, elinewidth=1.1, capsize=2.5, zorder=3,
+            mec="white", mew=0.4,
         )
-    ax1.set_xticks(np.arange(len(conditions)))
-    ax1.set_xticklabels(
-        ["ToM rout.", "ToM lex.", "Soc. rout.", "Soc. lex."],
+    ax.axvline(3.5, color=GRAY, lw=0.8, ls=":", zorder=1)
+    ax.set_xticks(np.arange(len(conditions)))
+    ax.set_xticklabels(
+        ["ToM\nrout.", "ToM\nlex.", "Soc.\nrout.", "Soc.\nlex.",
+         "ToM\npath", "Soc.\npath"],
         fontsize=5.8,
     )
-    ax1.set_ylim(-0.9, 1.0)
-    ax1.set_xlim(-0.5, 3.5)
-    ax1.set_xlabel("Held-out narrative condition", fontsize=7)
-    ax1.set_ylabel("Cross-narrative r", fontsize=7)
-    ax1.plot([], [], "o", color=TOM, ms=5, label="ToM routing")
-    ax1.plot([], [], "s", color=TOM, ms=4, label="ToM lexical")
-    ax1.plot([], [], "o", color=SOCIAL, ms=5, label="Social routing")
-    ax1.plot([], [], "s", color=SOCIAL, ms=4, label="Social lexical")
-    ax1.text(
-        0.98, 0.97, "3-dim summaries",
-        transform=ax1.transAxes, fontsize=7.5, va="top", ha="right",
-        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
-    )
-    ax1.legend(loc="lower right", frameon=False, fontsize=5.8, handlelength=1.3)
-
-    # Right: per-narrative mean cross-narrative path similarity (full72).
-    for target, color in [("tom", TOM), ("social", SOCIAL)]:
-        mat = load_similarity_matrix(EXPERT_DIR / f"path_similarity_{target}.csv")
-        means = narrative_mean_similarity(mat)
-        xs = np.arange(len(means))
-        ax2.scatter(xs, means.values, s=12, color=color, zorder=3)
-        s = fisher_summary(means.values)
-        ax2.errorbar(
-            [-0.35], [s["mean"]],
-            yerr=[[s["mean"] - s["ci_lo"]], [s["ci_hi"] - s["mean"]]],
-            fmt="D", ms=5, color=color, ecolor=color, elinewidth=1.1, capsize=2.0,
-        )
-    ax2.set_xticks(np.arange(8))
-    ax2.set_xticklabels(
-        [f"N{n}" if n % 2 == 1 else "" for n in range(1, 9)],
-        fontsize=6.5,
-    )
-    ax2.set_ylim(0.55, 1.02)
-    ax2.set_xlim(-0.7, 7.5)
-    ax2.set_xlabel("Narrative (72)", fontsize=7)
-    ax2.set_ylabel("Mean path similarity r", fontsize=7)
-    ax2.text(
-        0.98, 0.97, "40-layer paths",
-        transform=ax2.transAxes, fontsize=7.5, va="top", ha="right",
-        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
-    )
-    ax2.plot([], [], "o", color=TOM, label="ToM")
-    ax2.plot([], [], "o", color=SOCIAL, label="Social")
-    ax2.legend(loc="lower right", frameon=False, fontsize=6)
-    ax.axis("off")
+    ax.set_ylim(-0.9, 1.05)
+    ax.set_xlim(-0.5, 5.5)
+    ax.set_ylabel("Cross-narrative consistency r", fontsize=7)
+    ax.plot([], [], "o", color=TOM, ms=5, label="ToM routing")
+    ax.plot([], [], "s", color=TOM, ms=4, label="ToM lexical")
+    ax.plot([], [], "o", color=SOCIAL, ms=5, label="Social routing")
+    ax.plot([], [], "s", color=SOCIAL, ms=4, label="Social lexical")
+    ax.plot([], [], "D", color=TOM, ms=5, label="ToM 40-layer path")
+    ax.plot([], [], "D", color=SOCIAL, ms=5, label="Social 40-layer path")
+    ax.legend(loc="upper left", frameon=False, fontsize=5.8, ncol=2)
 
 
 def draw_panel_g(ax: plt.Axes, df: pd.DataFrame) -> None:
@@ -792,15 +756,10 @@ def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax2.set_xticklabels([])
     ax2.set_xlabel("")
     from matplotlib.lines import Line2D
-    legend_handles = [
-        Line2D([], [], color="black", lw=1.4, label="Rating"),
-        Line2D([], [], color=SOCIAL, lw=1.4, label="Path (z)"),
-        Line2D([], [], color="#ff7f0e", lw=1.2, ls="--", label="Inverted (-z)"),
-    ]
-    ax1.legend(
-        handles=legend_handles, loc="upper right",
-        frameon=True, framealpha=0.92, fontsize=5.5,
-        handlelength=1.2, columnspacing=0.8,
+    ax.text(
+        0.5, 1.14,
+        "black: rating | blue: path (z) | dashed orange: inverted (-z)",
+        transform=ax.transAxes, ha="center", va="bottom", fontsize=5, color="black",
     )
     ax.axis("off")
 

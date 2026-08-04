@@ -55,7 +55,11 @@ def main() -> None:
     renderer = fig.canvas.get_renderer()
     texts = []
     for ax in fig.axes:
-        for t in ax.texts + [ax.title, ax.xaxis.label, ax.yaxis.label]:
+        legend_texts = []
+        legend = ax.get_legend()
+        if legend is not None:
+            legend_texts = list(legend.get_texts())
+        for t in ax.texts + legend_texts + [ax.title, ax.xaxis.label, ax.yaxis.label]:
             if not t.get_text():
                 continue
             bb = t.get_window_extent(renderer=renderer)
