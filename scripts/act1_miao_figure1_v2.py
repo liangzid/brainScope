@@ -51,6 +51,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
 from matplotlib.patches import Rectangle
+from matplotlib import patheffects
 from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.stats import norm, pearsonr, ttest_1samp, ttest_rel
 from sklearn.linear_model import LinearRegression
@@ -303,9 +304,10 @@ def draw_panel_a(ax: plt.Axes, df: pd.DataFrame) -> None:
         )
         stars = "***" if s["p"] < 1e-4 else ("**" if s["p"] < 1e-2 else ("*" if s["p"] < 0.05 else "n.s."))
         ax.text(
-            0.985, y, f"{s['mean']:+.2f}{stars}",
-            transform=ax.get_yaxis_transform(), ha="right", va="center",
-            fontsize=6, color=colors[y], fontweight="bold",
+            1.25, y, f"{s['mean']:+.2f}{stars}",
+            ha="right", va="center",
+            fontsize=5.5, color="black", fontweight="bold",
+            path_effects=[patheffects.withStroke(linewidth=2.5, foreground="white")],
         )
     ax.axhline(2.5, color=GRAY, lw=0.5, ls=":")
     ax.axvline(0, color=GRAY, lw=0.7, ls="--", zorder=1)
@@ -316,11 +318,11 @@ def draw_panel_a(ax: plt.Axes, df: pd.DataFrame) -> None:
     ]
     ax.set_yticklabels(tick_labels, fontsize=5.3)
     ax.set_ylim(-0.5, len(rows) - 0.5)
-    ax.set_xlim(-1.1, 1.12)
+    ax.set_xlim(-1.1, 1.32)
     ax.set_xlabel("Mean within-situation Pearson r (95% CI)")
     ax.text(
-        0.16, 1.0, "N = 36 situations", transform=ax.transAxes,
-        ha="left", va="bottom", fontsize=6, color=GRAY,
+        0.5, 1.0, "N = 36 situations", transform=ax.transAxes,
+        ha="center", va="bottom", fontsize=6, color=GRAY,
     )
 
 
@@ -356,18 +358,24 @@ def draw_panel_b(ax: plt.Axes, model_dfs: dict[str, pd.DataFrame]) -> None:
         ax.text(
             1.33, y, f"{s['mean']:+.2f}  p={s['p']:.1e}",
             ha="right", va="center",
-            fontsize=5.5, color=color,
+            fontsize=5.5, color="black",
+            path_effects=[patheffects.withStroke(linewidth=2.2, foreground="white")],
         )
     ax.set_yticks(y_pos)
-    ax.set_yticklabels([f"{m} / {f}" for m, f, _, _ in rows], fontsize=5.3)
+    ax.set_yticklabels(["E", "M"] * len(model_dfs), fontsize=5.0)
+    for tick, row in zip(ax.get_yticklabels(), rows):
+        tick.set_color(row[3])
+        tick.set_fontweight("bold")
+    ax.set_ylabel("E = entropy SD, M = margin mean", fontsize=4.8, labelpad=2)
+    ax.tick_params(axis="y", pad=2)
     ax.set_ylim(-0.5, len(rows) - 0.5)
     ax.set_xlim(-1.15, 1.5)
     ax.set_xlabel("Mean within-situation r vs ToM (95% CI, N = 36)")
     for mname, mdf, mcolor, mshort in models:
         ax.plot([], [], "o", color=mcolor, label=mshort)
     ax.legend(
-        loc="lower left", bbox_to_anchor=(0.02, 0.03),
-        frameon=False, fontsize=4.8, handlelength=1.0, ncol=2,
+        loc="upper center", bbox_to_anchor=(0.5, -0.16),
+        frameon=False, fontsize=4.5, handlelength=1.0, ncol=4,
     )
     ax.axhline(1.5, color=GRAY, lw=0.5, ls=":")
 
@@ -405,11 +413,11 @@ def draw_panel_c(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax.set_xlim(-0.45, 4.0)
     ax.set_ylim(0.35, 1.05)
     ax.set_yticks(np.arange(0.4, 1.01, 0.1))
-    ax.set_ylabel("Leave-one-timepoint-out CV r (mean of 36 situations)")
+    ax.set_ylabel("LOO CV r (36 situations)")
     ax.plot([], [], "o", color=GRAY, label="Lexical baseline")
     ax.plot([], [], "o", color="black", label="+ Routing features")
     ax.legend(
-        loc="lower left", bbox_to_anchor=(1.0, 1.02),
+        loc="lower left", bbox_to_anchor=(0.03, 0.05),
         frameon=False, fontsize=5.5,
     )
 
@@ -422,9 +430,10 @@ def draw_heatmap(
     mat = matrix.loc[order, [f"narrative{n}" for n in order]].values
     im = ax.imshow(mat, vmin=vmin, vmax=vmax, cmap="viridis", aspect="auto")
     labels = [f"N{n}" for n in order]
-    ax.set_xticks(range(len(order)), labels)
-    ax.tick_params(axis="x", labelsize=5)
-    ax.set_yticks(range(len(order)), labels)
+    ax.set_xticks(range(len(order)), labels, fontsize=4.5)
+    ax.tick_params(axis="x", labelsize=4.5, pad=1)
+    ax.set_yticks(range(len(order)), labels, fontsize=4.8)
+    ax.tick_params(axis="y", labelsize=4.8, pad=2)
     ax.set_xticks(np.arange(-0.5, len(order), 1), minor=True)
     ax.set_yticks(np.arange(-0.5, len(order), 1), minor=True)
     ax.grid(which="minor", color="white", linewidth=0.8)
@@ -447,7 +456,7 @@ def draw_panel_d(ax: plt.Axes) -> None:
     draw_heatmap(ax2, soc, order, vmin, vmax, "Social")
     ax1.set_xticklabels([])
     ax2.set_yticklabels([])
-    cbar = ax.figure.colorbar(im1, ax=[ax1, ax2], shrink=0.85, pad=0.03)
+    cbar = ax.figure.colorbar(im1, ax=[ax1, ax2], shrink=0.72, pad=0.02)
     cbar.ax.tick_params(labelsize=5.5)
     cbar.set_label("Path similarity r", fontsize=6, labelpad=3)
     for a in (ax1, ax2):
@@ -462,7 +471,6 @@ def draw_panel_d(ax: plt.Axes) -> None:
 def draw_panel_e(ax: plt.Axes) -> None:
     """(e) High- vs low-rating moment control, 28 paired narrative pairs."""
     gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.35)
-    stats = []
     for k, target in enumerate(TARGETS):
         axk = ax.figure.add_subplot(gs[0, k])
         top = load_similarity_matrix(
@@ -490,7 +498,7 @@ def draw_panel_e(ax: plt.Axes) -> None:
                 capsize=2.5, zorder=3,
             )
         axk.set_xticks([0, 1])
-        axk.set_xticklabels(["Top 67%", "Bottom 33%"], fontsize=6)
+        axk.set_xticklabels(["Top 67%", "Bottom 33%"], fontsize=5, rotation=15)
         axk.set_xlim(-0.3, 1.3)
         axk.set_ylim(0.5, 1.03)
         axk.set_yticks([0.6, 0.7, 0.8, 0.9, 1.0])
@@ -500,19 +508,6 @@ def draw_panel_e(ax: plt.Axes) -> None:
             transform=axk.transAxes, ha="center", va="bottom",
             fontsize=7.5, fontweight="bold", color=color,
         )
-        name = "ToM" if target == "tom" else "social"
-        stats.append(
-            f"{name} {st['mean']:.3f} vs {sb['mean']:.3f}, "
-            f"t({len(tv) - 1}) = {t_stat:.2f}, p = {p_val:.1e}"
-        )
-    ax.text(
-        0.5, -0.10,
-        "28 narrative pairs, full72\n"
-        + "\n".join(stats)
-        + "\ngray lines: one narrative pair each",
-        transform=ax.transAxes, ha="center", va="top",
-        fontsize=5, color=GRAY,
-    )
     ax.axis("off")
 
 
@@ -536,13 +531,18 @@ def draw_panel_f(ax: plt.Axes, qwen: pd.DataFrame) -> None:
     ax1.set_xticks(np.arange(len(nars)))
     ax1.set_xticklabels([f"N{n}" for n in nars])
     ax1.set_ylim(-1.0, 1.0)
-    ax1.set_xlabel("Held-out narrative (direct36)", fontsize=6)
-    ax1.set_ylabel("Cross-narrative CV r", fontsize=6)
+    ax1.set_xlabel("Held-out narrative", fontsize=6)
+    ax1.set_ylabel("Cross-narrative r", fontsize=6)
     ax1.plot([], [], ls="-", color=TOM, label="ToM routing")
     ax1.plot([], [], ls="--", color=TOM, label="ToM lexical")
     ax1.plot([], [], ls="-", color=SOCIAL, label="Social routing")
     ax1.plot([], [], ls="--", color=SOCIAL, label="Social lexical")
-    ax1.set_title("3-dim summaries", fontsize=7)
+    ax1.text(
+        0.98, 0.97, "3-dim summaries",
+        transform=ax1.transAxes, fontsize=6.5, va="top", ha="right",
+        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
+    )
+    ax1.legend(loc="lower right", frameon=False, fontsize=4.8, handlelength=1.2)
 
     # Right: per-narrative mean cross-narrative path similarity (full72).
     for target, color in [("tom", TOM), ("social", SOCIAL)]:
@@ -557,26 +557,22 @@ def draw_panel_f(ax: plt.Axes, qwen: pd.DataFrame) -> None:
             fmt="D", ms=4, color=color, ecolor=color, elinewidth=1.0, capsize=2.0,
         )
     ax2.set_xticks(np.arange(8))
-    ax2.set_xticklabels([f"N{n}" for n in range(1, 9)], fontsize=5.5)
+    ax2.set_xticklabels(
+        [f"N{n}" if n % 2 == 1 else "" for n in range(1, 9)],
+        fontsize=5.5,
+    )
     ax2.set_ylim(0.55, 1.02)
     ax2.set_xlim(-0.7, 7.5)
-    ax2.set_xlabel("Narrative (full72)", fontsize=6)
+    ax2.set_xlabel("Narrative (72)", fontsize=6)
     ax2.set_ylabel("Mean path similarity r", fontsize=6)
-    ax2.set_title("40-layer paths", fontsize=7)
+    ax2.text(
+        0.98, 0.97, "40-layer paths",
+        transform=ax2.transAxes, fontsize=6.5, va="top", ha="right",
+        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
+    )
     ax2.plot([], [], "o", color=TOM, label="ToM")
     ax2.plot([], [], "o", color=SOCIAL, label="Social")
     ax2.legend(loc="lower right", frameon=False, fontsize=5)
-    from matplotlib.lines import Line2D
-    legend_handles = [
-        Line2D([], [], ls="-", color=TOM, lw=1.2, label="ToM routing"),
-        Line2D([], [], ls="--", color=TOM, lw=1.0, label="ToM lexical"),
-        Line2D([], [], ls="-", color=SOCIAL, lw=1.2, label="Social routing"),
-        Line2D([], [], ls="--", color=SOCIAL, lw=1.0, label="Social lexical"),
-    ]
-    ax.legend(
-        handles=legend_handles, loc="upper center", bbox_to_anchor=(0.5, -0.06),
-        ncol=4, frameon=False, fontsize=4.8, handlelength=1.4, columnspacing=0.9,
-    )
     ax.axis("off")
 
 
@@ -599,23 +595,18 @@ def draw_panel_g(ax: plt.Axes, df: pd.DataFrame) -> None:
     for yi, row in zip(y, agg.itertuples()):
         if abs(row.mean_r) < 0.05:
             continue
-        offset = 0.015 if row.mean_r >= 0 else -0.015
-        ha = "left" if row.mean_r >= 0 else "right"
         ax.text(
-            row.mean_r + offset, yi, f"n={int(row.n)}",
-            va="center", ha=ha, fontsize=4.2, color=GRAY,
+            0.53, yi, f"n={int(row.n)}",
+            va="center", ha="left", fontsize=4.2, color="black",
+            path_effects=[patheffects.withStroke(linewidth=1.8, foreground="white")],
         )
     ax.set_yticks(y)
     ax.set_yticklabels([str(int(l)) for l in agg["layer"]], fontsize=5)
     ax.set_ylim(-0.6, len(agg) - 0.4)
-    ax.set_xlim(-0.6, 0.5)
+    ax.set_xlim(-0.6, 0.8)
     ax.set_xticks([-0.4, -0.2, 0.0, 0.2, 0.4])
     ax.set_xlabel("Mean ToM selectivity r (within-situation)", fontsize=6)
     ax.set_ylabel("Layer", fontsize=6)
-    ax.text(
-        0.99, 0.97, "40 pathway experts, full72",
-        transform=ax.transAxes, ha="right", va="top", fontsize=5.5, color=GRAY,
-    )
 
 
 def draw_panel_h(ax: plt.Axes, df: pd.DataFrame) -> None:
@@ -642,12 +633,6 @@ def draw_panel_h(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax.set_xlabel("Number of experts (of 256)", fontsize=6)
     ax.set_xticks([0, 10, 20, 30])
     ax.tick_params(axis="y", labelsize=5.5)
-    ax.text(
-        0.01, 0.06,
-        f"significant positive selectivity, p < 0.05 (full72); "
-        f"{n_neither}/256 show none",
-        transform=ax.transAxes, fontsize=5, va="bottom", ha="left", color=GRAY,
-    )
 
 
 def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
@@ -662,16 +647,25 @@ def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax1 = ax.figure.add_subplot(gs[0, 0])
     ax2 = ax.figure.add_subplot(gs[0, 1], sharey=ax1)
     twin1 = draw_timeseries(
-        ax1, traces[(6, 7)], "ToM pathway (N6, S7)",
+        ax1, traces[(6, 7)], "",
         note_fontsize=5.5, legend_fontsize=5.5, show_legend=False,
     )
     twin2 = draw_timeseries(
-        ax2, traces[(6, 6)], "Social pathway (N6, S6)",
+        ax2, traces[(6, 6)], "",
         inverted=True, note_fontsize=5.5, legend_fontsize=5.5,
         show_legend=False,
     )
-    ax1.set_title("ToM pathway (N6, S7)", fontsize=6)
-    ax2.set_title("Social pathway (N6, S6)", fontsize=6)
+    ax1.text(
+        0.02, 0.97, "ToM (N6, S7)",
+        transform=ax1.transAxes, fontsize=6, va="top",
+        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
+    )
+    ax2.text(
+        0.02, 0.97, "Social (N6, S6)",
+        transform=ax2.transAxes, fontsize=6, va="top",
+        path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
+    )
+    ax2.yaxis.set_visible(False)
     twin1.set_yticks([])
     twin1.set_ylabel("")
     twin2.set_yticks([])
@@ -681,14 +675,14 @@ def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax2.set_xlabel("")
     from matplotlib.lines import Line2D
     legend_handles = [
-        Line2D([], [], color="black", lw=1.4, label="Human rating"),
-        Line2D([], [], color=SOCIAL, lw=1.4, label="Path alignment (z)"),
-        Line2D([], [], color="#ff7f0e", lw=1.2, ls="--",
-               label="Inverted alignment (-z)"),
+        Line2D([], [], color="black", lw=1.4, label="Rating"),
+        Line2D([], [], color=SOCIAL, lw=1.4, label="Path (z)"),
+        Line2D([], [], color="#ff7f0e", lw=1.2, ls="--", label="Inverted (-z)"),
     ]
-    ax.legend(
-        handles=legend_handles, loc="upper center", bbox_to_anchor=(0.5, -0.12),
-        ncol=3, frameon=False, fontsize=5, handlelength=1.4, columnspacing=0.9,
+    ax1.legend(
+        handles=legend_handles, loc="upper right",
+        frameon=True, framealpha=0.92, fontsize=4.5,
+        handlelength=1.2, columnspacing=0.8,
     )
     ax.axis("off")
 
@@ -711,8 +705,8 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
 
     fig = plt.figure(figsize=(7.08, 8.7))
     gs = GridSpec(
-        3, 3, figure=fig, hspace=0.62, wspace=0.34,
-        left=0.135, right=0.985, top=0.955, bottom=0.055,
+        3, 3, figure=fig, hspace=0.62, wspace=0.45,
+        left=0.15, right=0.985, top=0.955, bottom=0.055,
     )
     panels = [
         (0, 0, draw_panel_a, (qwen,), "a"),
