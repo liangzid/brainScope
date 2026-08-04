@@ -27,10 +27,10 @@ def main() -> None:
     }
     vectors = F.load_expert_vectors()
 
-    fig = plt.figure(figsize=(7.08, 8.7))
+    fig = plt.figure(figsize=(8.6, 8.0))
     gs = GridSpec(
-        3, 3, figure=fig, hspace=0.62, wspace=0.45,
-        left=0.15, right=0.985, top=0.955, bottom=0.055,
+        3, 3, figure=fig, hspace=0.58, wspace=0.42,
+        left=0.13, right=0.985, top=0.95, bottom=0.06,
     )
     panels = [
         (0, 0, F.draw_panel_a, (qwen,), "a"),
