@@ -40,11 +40,11 @@ def main() -> None:
         (1, 1, F.draw_panel_e, (), "e"),
         (1, 2, F.draw_panel_f, (qwen,), "f"),
         (2, 0, F.draw_panel_g, (vectors,), "g"),
-        (2, 1, F.draw_panel_h, (vectors,), "h"),
-        (2, 2, F.draw_panel_i, (vectors,), "i"),
+        (2, 1, F.draw_panel_i, (vectors,), "i"),
     ]
     for row, col, func, args, label in panels:
-        ax = fig.add_subplot(gs[row, col])
+        colspan = 2 if label == "i" else 1
+        ax = fig.add_subplot(gs[row, col : col + colspan])
         func(ax, *args)
         ax.text(
             0.005, 1.0, f"({label})", transform=ax.transAxes,

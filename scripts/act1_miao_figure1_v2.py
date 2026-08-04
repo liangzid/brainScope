@@ -603,7 +603,10 @@ def draw_panel_f(ax: plt.Axes, qwen: pd.DataFrame) -> None:
     ax.plot([], [], "s", color=SOCIAL, ms=4, label="Social lexical")
     ax.plot([], [], "D", color=TOM, ms=5, label="ToM 40-layer path")
     ax.plot([], [], "D", color=SOCIAL, ms=5, label="Social 40-layer path")
-    ax.legend(loc="upper left", frameon=False, fontsize=5.8, ncol=2)
+    ax.legend(
+        loc="upper center", bbox_to_anchor=(0.5, -0.18),
+        frameon=False, fontsize=5.5, ncol=2,
+    )
 
 
 def draw_panel_g(ax: plt.Axes, df: pd.DataFrame) -> None:
@@ -660,63 +663,6 @@ def draw_panel_g(ax: plt.Axes, df: pd.DataFrame) -> None:
     )
 
 
-def draw_panel_h(ax: plt.Axes, df: pd.DataFrame) -> None:
-    """(h) Functional overlap of significant positive ToM and social experts."""
-    sel_tom = expert_selectivity(df, "tom")
-    sel_soc = expert_selectivity(df, "social")
-    tom_pos = (sel_tom["p"] < 0.05) & (sel_tom["r"] > 0)
-    soc_pos = (sel_soc["p"] < 0.05) & (sel_soc["r"] > 0)
-    n_tom_only = int((tom_pos & ~soc_pos).sum())
-    n_shared = int((tom_pos & soc_pos).sum())
-    n_soc_only = int((soc_pos & ~tom_pos).sum())
-    n_neither = 256 - n_tom_only - n_shared - n_soc_only
-
-    y_pos = [1, 0]
-    cats = ["ToM-selective", "Social-selective"]
-    exclusive = [n_tom_only, n_soc_only]
-    mean_r_excl = [
-        float(sel_tom.loc[tom_pos & ~soc_pos, "r"].mean()),
-        float(sel_soc.loc[soc_pos & ~tom_pos, "r"].mean()),
-    ]
-    mean_r_shared_tom = float(sel_tom.loc[tom_pos & soc_pos, "r"].mean())
-    mean_r_shared_soc = float(sel_soc.loc[tom_pos & soc_pos, "r"].mean())
-
-    ax.barh(
-        y_pos, exclusive, height=0.62, color=[TOM, SOCIAL], alpha=0.9,
-        edgecolor="white", lw=0.5,
-    )
-    ax.barh(
-        y_pos, [n_shared, n_shared], left=exclusive, height=0.62,
-        color=SHARED, alpha=0.9, edgecolor="white", lw=0.5,
-        label="Shared (ToM + social)",
-    )
-    for yi, v in zip(y_pos, exclusive):
-        ax.text(v / 2, yi, f"{v}",
-                ha="center", va="center", fontsize=6.5, color="white", fontweight="bold")
-    for yi, v in zip(y_pos, [n_shared, n_shared]):
-        ax.text(v + n_shared / 2, yi, f"{v}",
-                ha="center", va="center", fontsize=6.5, color="black")
-    ax.set_yticks(y_pos)
-    ax.set_yticklabels(cats, fontsize=6.5)
-    ax.set_xlim(0, 70)
-    ax.set_xlabel("Number of experts (of 256)", fontsize=7)
-    ax.set_xticks([0, 20, 40, 60])
-    ax.plot([], [], "s", color=TOM, ms=5, label="ToM-only")
-    ax.plot([], [], "s", color=SOCIAL, ms=5, label="Social-only")
-    ax.plot([], [], "s", color=SHARED, ms=5, label="Shared")
-    ax.legend(loc="upper right", frameon=False, fontsize=6)
-    ax.text(
-        0.02, 0.04,
-        f"{n_neither}/256 show no significant positive selectivity\n"
-        f"mean $\\bar{{r}}$: ToM-only {mean_r_excl[0]:.2f}, "
-        f"Social-only {mean_r_excl[1]:.2f}, "
-        f"Shared {mean_r_shared_tom:.2f} / {mean_r_shared_soc:.2f}",
-        transform=ax.transAxes, fontsize=5, va="bottom", ha="left",
-        color="black",
-        path_effects=[patheffects.withStroke(linewidth=1.8, foreground="white")],
-    )
-
-
 def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
     """(i) Case-study time series: ToM tracks, social anti-tracks."""
     gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.0)
@@ -756,11 +702,6 @@ def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax2.set_xticklabels([])
     ax2.set_xlabel("")
     from matplotlib.lines import Line2D
-    ax.text(
-        0.5, 1.14,
-        "black: rating | blue: path (z) | dashed orange: inverted (-z)",
-        transform=ax.transAxes, ha="center", va="bottom", fontsize=5, color="black",
-    )
     ax.axis("off")
 
 
@@ -793,11 +734,11 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
         (1, 1, draw_panel_e, (), "e"),
         (1, 2, draw_panel_f, (qwen,), "f"),
         (2, 0, draw_panel_g, (vectors,), "g"),
-        (2, 1, draw_panel_h, (vectors,), "h"),
-        (2, 2, draw_panel_i, (vectors,), "i"),
+        (2, 1, draw_panel_i, (vectors,), "i"),
     ]
     for row, col, func, args, label in panels:
-        ax = fig.add_subplot(gs[row, col])
+        colspan = 2 if label == "i" else 1
+        ax = fig.add_subplot(gs[row, col : col + colspan])
         func(ax, *args)
         ax.text(
             0.005, 1.0, f"({label})", transform=ax.transAxes,
