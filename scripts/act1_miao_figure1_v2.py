@@ -658,10 +658,7 @@ def draw_panel_g(ax: plt.Axes, df: pd.DataFrame) -> None:
     ax.set_ylabel("Mean ToM selectivity r", fontsize=7)
     ax.plot([], [], "o", color=POSITIVE, label="Positive selectivity")
     ax.plot([], [], "o", color=NEGATIVE, label="Negative selectivity")
-    ax.legend(
-        loc="upper center", bbox_to_anchor=(0.5, -0.14),
-        frameon=False, fontsize=6, ncol=2,
-    )
+    ax.legend(loc="upper right", frameon=False, fontsize=6)
 
 
 def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
@@ -700,9 +697,18 @@ def draw_panel_i(ax: plt.Axes, df: pd.DataFrame) -> None:
     twin2.set_yticks([])
     twin2.set_ylabel("")
     ax2.set_ylabel("")
-    ax2.set_xticklabels([])
-    ax2.set_xlabel("")
     from matplotlib.lines import Line2D
+    legend_handles = [
+        Line2D([], [], color="black", lw=1.4, label="Human rating"),
+        Line2D([], [], color=SOCIAL, lw=1.4, label="Path alignment (z)"),
+        Line2D([], [], color="#ff7f0e", lw=1.2, ls="--",
+               label="Inverted alignment (-z)"),
+    ]
+    ax2.legend(
+        handles=legend_handles, loc="upper right",
+        frameon=True, framealpha=0.9, fontsize=5,
+        handlelength=1.3,
+    )
     ax.axis("off")
 
 
@@ -747,8 +753,8 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
         )
 
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_pdf, dpi=dpi)
-    fig.savefig(out_png, dpi=dpi)
+    fig.savefig(out_pdf, dpi=dpi, bbox_inches="tight", pad_inches=0.02)
+    fig.savefig(out_png, dpi=dpi, bbox_inches="tight", pad_inches=0.02)
     plt.close(fig)
 
 
