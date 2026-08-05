@@ -725,7 +725,7 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
     fig = plt.figure(figsize=(8.6, 8.0))
     gs = GridSpec(
         3, 3, figure=fig, hspace=0.58, wspace=0.42,
-        left=0.15, right=0.985, top=0.95, bottom=0.055,
+        left=0.09, right=0.985, top=0.95, bottom=0.055,
     )
     panels = [
         (0, 0, draw_panel_a, (qwen,), "a"),
