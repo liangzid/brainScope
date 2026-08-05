@@ -722,10 +722,10 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
     }
     vectors = load_expert_vectors()
 
-    fig = plt.figure(figsize=(5.0, 4.65))
+    fig = plt.figure(figsize=(8.6, 8.0))
     gs = GridSpec(
-        3, 3, figure=fig, hspace=0.62, wspace=0.45,
-        left=0.14, right=0.985, top=0.95, bottom=0.10,
+        3, 3, figure=fig, hspace=0.58, wspace=0.42,
+        left=0.15, right=0.985, top=0.95, bottom=0.055,
     )
     panels = [
         (0, 0, draw_panel_a, (qwen,), "a"),
