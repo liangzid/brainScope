@@ -362,7 +362,7 @@ def draw_panel_a(ax: plt.Axes, df: pd.DataFrame) -> None:
         tick.set_fontweight("bold")
     ax.set_ylim(-0.5, len(rows) - 0.5)
     ax.set_xlim(-1.1, 1.32)
-    ax.set_xlabel("Mean within-situation Pearson r (95% CI)")
+    ax.set_xlabel("Within-situation Pearson r (95% CI)")
     ax.text(
         0.5, 1.0, "N = 36 situations", transform=ax.transAxes,
         ha="center", va="bottom", fontsize=7, color=GRAY,
@@ -405,21 +405,19 @@ def draw_panel_b(ax: plt.Axes, model_dfs: dict[str, pd.DataFrame]) -> None:
             path_effects=[patheffects.withStroke(linewidth=2.2, foreground="white")],
         )
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(["E", "M"] * len(model_dfs), fontsize=6.0)
-    for tick, row in zip(ax.get_yticklabels(), rows):
-        tick.set_color(row[3])
+    tick_labels = []
+    tick_colors = []
+    for mname, mdf, mcolor, mshort in models:
+        tick_labels += [f"{mshort} E", f"{mshort} M"]
+        tick_colors += [mcolor, mcolor]
+    ax.set_yticklabels(tick_labels, fontsize=4.5)
+    for tick, color in zip(ax.get_yticklabels(), tick_colors):
+        tick.set_color(color)
         tick.set_fontweight("bold")
-    ax.set_ylabel("E = entropy SD, M = margin mean", fontsize=5.8, labelpad=2)
     ax.tick_params(axis="y", pad=2)
     ax.set_ylim(-0.5, len(rows) - 0.5)
     ax.set_xlim(-1.15, 1.5)
-    ax.set_xlabel("Mean within-situation r vs ToM (95% CI)")
-    for mname, mdf, mcolor, mshort in models:
-        ax.plot([], [], "o", color=mcolor, label=mshort)
-    ax.legend(
-        loc="upper center", bbox_to_anchor=(0.5, -0.20),
-        frameon=False, fontsize=5.5, handlelength=1.0, ncol=4,
-    )
+    ax.set_xlabel("Mean r vs ToM (95% CI)")
     ax.axhline(1.5, color=GRAY, lw=0.5, ls=":")
 
 
@@ -448,13 +446,13 @@ def draw_panel_c(ax: plt.Axes, df: pd.DataFrame) -> None:
         )
         ax.plot([x0, x1], [sl["mean"], sf["mean"]], color=color, lw=1.2, alpha=0.75)
         ax.text(
-            x1 + 0.24, (sl["mean"] + sf["mean"]) / 2,
+            x1 + 0.15, (sl["mean"] + sf["mean"]) / 2,
             f"$\\Delta r$ = {delta:+.2f}\n{n_pos}/36",
             ha="left", va="center", fontsize=6.5, color=color,
         )
     ax.set_xticks([p[0] + 0.4 for p in positions])
     ax.set_xticklabels(["ToM ratings", "Social ratings"])
-    ax.set_xlim(-0.45, 4.0)
+    ax.set_xlim(-0.45, 5.2)
     ax.set_ylim(0.35, 1.05)
     ax.set_yticks(np.arange(0.4, 1.01, 0.1))
     ax.set_ylabel("LOO CV r (36 situations)")
@@ -600,15 +598,15 @@ def draw_panel_f(ax: plt.Axes, qwen: pd.DataFrame) -> None:
     ax.set_ylim(-0.9, 1.05)
     ax.set_xlim(-0.5, 5.5)
     ax.set_ylabel("Cross-narrative consistency r", fontsize=7)
-    ax.plot([], [], "o", color=TOM, ms=5, label="ToM routing")
-    ax.plot([], [], "s", color=TOM, ms=4, label="ToM lexical")
-    ax.plot([], [], "o", color=SOCIAL, ms=5, label="Social routing")
-    ax.plot([], [], "s", color=SOCIAL, ms=4, label="Social lexical")
-    ax.plot([], [], "D", color=TOM, ms=5, label="ToM 40-layer path")
-    ax.plot([], [], "D", color=SOCIAL, ms=5, label="Social 40-layer path")
+    ax.plot([], [], "o", color=TOM, ms=5, label="ToM rout.")
+    ax.plot([], [], "s", color=TOM, ms=4, label="ToM lex.")
+    ax.plot([], [], "o", color=SOCIAL, ms=5, label="Soc. rout.")
+    ax.plot([], [], "s", color=SOCIAL, ms=4, label="Soc. lex.")
+    ax.plot([], [], "D", color=TOM, ms=5, label="ToM path")
+    ax.plot([], [], "D", color=SOCIAL, ms=5, label="Soc. path")
     ax.legend(
         loc="upper center", bbox_to_anchor=(0.5, -0.18),
-        frameon=False, fontsize=5.5, ncol=2,
+        frameon=False, fontsize=4.5, ncol=2,
     )
 
 
@@ -724,10 +722,10 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
     }
     vectors = load_expert_vectors()
 
-    fig = plt.figure(figsize=(8.6, 8.0))
+    fig = plt.figure(figsize=(5.0, 4.65))
     gs = GridSpec(
-        3, 3, figure=fig, hspace=0.58, wspace=0.42,
-        left=0.13, right=0.985, top=0.95, bottom=0.06,
+        3, 3, figure=fig, hspace=0.62, wspace=0.45,
+        left=0.14, right=0.985, top=0.95, bottom=0.10,
     )
     panels = [
         (0, 0, draw_panel_a, (qwen,), "a"),
