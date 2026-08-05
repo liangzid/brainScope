@@ -503,6 +503,7 @@ def draw_panel_d(ax: plt.Axes) -> None:
     ax2 = ax.figure.add_subplot(gs[0, 1])
     im1 = draw_heatmap(ax1, tom, order, vmin, vmax, "ToM-ToM", x_every_other=True, cmap="RdBu_r")
     draw_heatmap(ax2, cross, order, vmin, vmax, "ToM-Social", x_every_other=True, cmap="RdBu_r")
+    ax1.set_ylabel("Narrative", fontsize=7, labelpad=3)
     ax2.set_yticklabels([])
     cbar = ax.figure.colorbar(
         im1, ax=[ax1, ax2], orientation="horizontal",
@@ -741,10 +742,10 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
     }
     vectors = load_expert_vectors()
 
-    fig = plt.figure(figsize=(8.6, 8.0))
+    fig = plt.figure(figsize=(8.6, 7.0))
     gs = GridSpec(
-        3, 3, figure=fig, hspace=0.58, wspace=0.42,
-        left=0.09, right=0.985, top=0.95, bottom=0.055,
+        3, 3, figure=fig, hspace=0.36, wspace=0.42,
+        left=0.09, right=0.985, top=0.95, bottom=0.075,
     )
     panels = [
         (0, 0, draw_panel_a, (qwen,), "a"),
