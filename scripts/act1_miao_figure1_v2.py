@@ -562,51 +562,64 @@ def draw_panel_e(ax: plt.Axes) -> None:
 
 
 def draw_panel_f(ax: plt.Axes, qwen: pd.DataFrame) -> None:
-    """(f) 3-dim summaries do not transfer across narratives; 40-layer paths do."""
+    """(f) Full 40-layer paths show higher cross-narrative consistency than summaries."""
     nars = sorted(qwen["narrative"].unique())
     conditions = [
         ("ToM", "current_tom", TOM, "routing", "o"),
-        ("ToM", "current_tom", TOM, "lexical", "s"),
         ("Social", "current_social", SOCIAL, "routing", "o"),
-        ("Social", "current_social", SOCIAL, "lexical", "s"),
         ("ToM", None, TOM, "path", "D"),
         ("Social", None, SOCIAL, "path", "D"),
     ]
+    summaries = {}
     ax.axhline(0, color=GRAY, lw=0.8, ls="--", zorder=1)
     for k, (label, tcol, color, kind, marker) in enumerate(conditions):
         if kind == "path":
             mat = load_similarity_matrix(EXPERT_DIR / f"path_similarity_{label.lower()}.csv")
             vals = narrative_mean_similarity(mat).values.astype(float)
         else:
-            cols = FEATS if kind == "routing" else ["prefix_tokens"]
-            vals = np.array([loocv_by_narrative(qwen, tcol, cols)[n] for n in nars])
+            vals = np.array([loocv_by_narrative(qwen, tcol, FEATS)[n] for n in nars])
         s = fisher_summary(vals)
+        summaries[(label, kind)] = s
         ax.errorbar(
             [k], [s["mean"]],
             yerr=[[s["mean"] - s["ci_lo"]], [s["ci_hi"] - s["mean"]]],
-            fmt=marker, ms=5.5 if marker != "D" else 5, color=color,
+            fmt=marker, ms=6 if marker != "D" else 5.5, color=color,
             ecolor=color, elinewidth=1.1, capsize=2.5, zorder=3,
             mec="white", mew=0.4,
         )
-    ax.axvline(3.5, color=GRAY, lw=0.8, ls=":", zorder=1)
+    # Dashed connector from each summary point to its full-path point.
+    for name, x0, x1, color in [
+        ("ToM", 0, 2, TOM),
+        ("Social", 1, 3, SOCIAL),
+    ]:
+        y0 = summaries[(name, "routing")]["mean"]
+        y1 = summaries[(name, "path")]["mean"]
+        ax.plot(
+            [x0, x1], [y0, y1], ls=":", lw=1.0, color=color, alpha=0.75, zorder=2,
+        )
+        ax.annotate(
+            f"$\\Delta$ = {y1 - y0:+.2f}",
+            ((x0 + x1) / 2, (y0 + y1) / 2),
+            textcoords="offset points", xytext=(0, 7),
+            ha="center", fontsize=5.8, color=color,
+            path_effects=[patheffects.withStroke(linewidth=2, foreground="white")],
+        )
+    ax.axvline(1.5, color=GRAY, lw=0.8, ls=":", zorder=1)
     ax.set_xticks(np.arange(len(conditions)))
     ax.set_xticklabels(
-        ["ToM\nrout.", "ToM\nlex.", "Soc.\nrout.", "Soc.\nlex.",
-         "ToM\npath", "Soc.\npath"],
+        ["ToM\nsummary", "Social\nsummary", "ToM\npath", "Social\npath"],
         fontsize=5.8,
     )
-    ax.set_ylim(-0.9, 1.05)
-    ax.set_xlim(-0.5, 5.5)
+    ax.set_ylim(-0.7, 1.1)
+    ax.set_xlim(-0.5, 3.5)
     ax.set_ylabel("Cross-narrative consistency r", fontsize=7)
-    ax.plot([], [], "o", color=TOM, ms=5, label="ToM rout.")
-    ax.plot([], [], "s", color=TOM, ms=4, label="ToM lex.")
-    ax.plot([], [], "o", color=SOCIAL, ms=5, label="Soc. rout.")
-    ax.plot([], [], "s", color=SOCIAL, ms=4, label="Soc. lex.")
+    ax.plot([], [], "o", color=TOM, ms=5, label="ToM summary")
+    ax.plot([], [], "o", color=SOCIAL, ms=5, label="Social summary")
     ax.plot([], [], "D", color=TOM, ms=5, label="ToM path")
-    ax.plot([], [], "D", color=SOCIAL, ms=5, label="Soc. path")
+    ax.plot([], [], "D", color=SOCIAL, ms=5, label="Social path")
     ax.legend(
         loc="upper center", bbox_to_anchor=(0.5, -0.18),
-        frameon=False, fontsize=4.5, ncol=2,
+        frameon=False, fontsize=5.2, ncol=2,
     )
 
 
