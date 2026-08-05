@@ -500,15 +500,18 @@ def draw_panel_d(ax: plt.Axes) -> None:
     order = cluster_narrative_order(tom)
     vmin = min(tom.values.min(), cross.values.min())
     vmax = max(tom.values.max(), cross.values.max())
-    gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.16)
+    gs = GridSpecFromSubplotSpec(1, 2, subplot_spec=ax.get_subplotspec(), wspace=0.08)
     ax1 = ax.figure.add_subplot(gs[0, 0])
     ax2 = ax.figure.add_subplot(gs[0, 1])
     im1 = draw_heatmap(ax1, tom, order, vmin, vmax, "ToM-ToM", x_every_other=True, cmap="RdBu_r")
     draw_heatmap(ax2, cross, order, vmin, vmax, "ToM-Social", x_every_other=True, cmap="RdBu_r")
     ax2.set_yticklabels([])
-    cbar = ax.figure.colorbar(im1, ax=[ax1, ax2], shrink=0.74, pad=0.02)
-    cbar.ax.tick_params(labelsize=6.5)
-    cbar.set_label("Path similarity r", fontsize=7, labelpad=3)
+    cbar = ax.figure.colorbar(
+        im1, ax=[ax1, ax2], orientation="horizontal",
+        fraction=0.06, pad=0.14, aspect=28,
+    )
+    cbar.ax.tick_params(labelsize=5.5)
+    cbar.set_label("Path similarity r", fontsize=6.5, labelpad=2)
     for a in (ax1, ax2):
         a.tick_params(labelsize=5.5)
     ax.text(
