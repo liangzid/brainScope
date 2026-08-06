@@ -472,11 +472,13 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
         r_val, lo, hi = row["r"], row["ci_lower"], row["ci_upper"]
         ax.errorbar(
             r_val, y_positions[i], xerr=[[r_val - lo], [hi - r_val]],
-            fmt="o", color=NARRATIVE_COLORS[i], capsize=4, markersize=6.5,
+            fmt="o", color=NARRATIVE_COLORS[i], capsize=3, markersize=6.5,
             elinewidth=1.6, markeredgewidth=0.7, markeredgecolor="white", zorder=3,
         )
         ax.text(
-            1.50, y_positions[i], f"{r_val:+.3f}",
+            # REVIEW: use ax.transData (live limits), not ax.get_yaxis_transform(),
+            # which caches a stale data transform after set_xlim and shifted labels.
+            1.60, y_positions[i], f"{r_val:+.3f}",
             va="center", fontsize=7.0, color="#444444",
             transform=ax.transData,
         )
@@ -526,7 +528,7 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
     for i in range(mat.shape[0]):
         for j in range(mat.shape[1]):
             value = mat[i, j]
-            color = "white" if value > 0.48 else "#333333"
+            color = "white" if value > 0.48 else "#1a1a1a"
             fontweight = "bold" if i == j else "normal"
             ax.text(
                 j, i, f"{value:.2f}", ha="center", va="center",
@@ -567,7 +569,7 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
     )
 
     cbar = plt.colorbar(im, ax=ax, fraction=0.04, pad=0.06)
-    cbar.set_label("Mean |Pearson r|", fontsize=9, labelpad=4)
+    cbar.set_label("Mean |Pearson r|", fontsize=9, labelpad=12)
     cbar.ax.tick_params(labelsize=7)
 
 
@@ -577,7 +579,15 @@ def dim2cat() -> dict[str, str]:
 
 
 def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
-    """Assemble the three-panel annotation validation figure."""
+    """Assemble the three-panel annotation validation figure.
+
+    Layout constants below were tuned iteratively against an objective
+    text-bounding-box audit (scripts/audit_results2_validation.py) and mmx
+    vision review of both the standalone PDF and the rendered journal page.
+    The legend is anchored below the canvas on purpose: savefig uses a tight
+    bounding box, so it is included in the output without squeezing the axes.
+    REVIEW: confirm the panel widths and margins at the final journal scale.
+    """
     fig, axes = plt.subplots(
         1, 3, figsize=(7.2, 3.4),
         gridspec_kw={"width_ratios": [0.85, 1.00, 2.10]},
@@ -601,10 +611,10 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
         [f"Narrative {i + 1}" for i in range(8)],
         loc="lower center", bbox_to_anchor=(0.5, -0.11),
         ncol=8, frameon=False, fontsize=8,
-        handlelength=1.0, handletextpad=0.3, columnspacing=0.8,
+        handlelength=1.0, handletextpad=0.3, columnspacing=1.4,
     )
 
-    fig.subplots_adjust(left=0.070, right=0.935, top=0.89, bottom=0.30, wspace=0.66)
+    fig.subplots_adjust(left=0.070, right=0.920, top=0.89, bottom=0.30, wspace=0.66)
     return fig
 
 
