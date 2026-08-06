@@ -112,62 +112,55 @@ def _report_axes(fig: plt.Figure, name: str) -> None:
         )
 
 
-def _donut(
+def _mini_donut(
     ax: plt.Axes,
+    center: tuple[float, float],
+    radius: float,
     sizes: list[float],
     colors: list[str],
+    labels: list[str],
     center_top: str,
     center_bottom: str,
+    fontsize: float = 6.5,
 ) -> None:
-    """Draw a clean donut with centre text and no external labels.
+    """Draw a small donut with outside callout labels at a given centre.
 
-    REVIEW: pie charts are drawn with equal aspect, which would normally
-    shrink the axes box and break the shared baseline with neighbouring
-    panels. Setting adjustable='datalim' keeps the axes box full-height
-    while preserving circular wedges.
+    Every slice receives a leader line and an outside label, which keeps the
+    wedges clean and avoids text overflow inside narrow slices. The caller is
+    responsible for setting the equal-aspect data limits.
     """
+    cx, cy = center
+    total = float(sum(sizes))
     wedges, _ = ax.pie(
         sizes,
         colors=colors,
+        center=center,
+        radius=radius,
         startangle=90,
         counterclock=False,
-        wedgeprops=dict(width=0.36, edgecolor="white", linewidth=1.8),
+        wedgeprops=dict(width=radius * 0.42, edgecolor="white", linewidth=1.4),
     )
-    ax.set_adjustable("datalim")
-    ax.set_xlim(-1.02, 1.02)
-    ax.set_ylim(-1.08, 1.08)
-    ax.set_autoscale_on(False)
-    total = float(sum(sizes))
-    for wedge, size in zip(wedges, sizes):
+    for wedge, size, label in zip(wedges, sizes, labels):
         pct = size / total * 100.0
         ang = np.deg2rad((wedge.theta1 + wedge.theta2) / 2.0)
-        if pct >= 8.0:
-            x = 0.78 * np.cos(ang)
-            y = 0.78 * np.sin(ang)
-            ax.text(
-                x, y, f"{pct:.0f}%",
-                ha="center", va="center", fontsize=8,
-                color="white", fontweight="bold",
-            )
-        else:
-            x_end = 1.38 * np.cos(ang)
-            y_end = 1.38 * np.sin(ang)
-            ax.plot(
-                [1.04 * np.cos(ang), 1.18 * np.cos(ang)],
-                [1.04 * np.sin(ang), 1.18 * np.sin(ang)],
-                color="#999999", linewidth=0.7,
-            )
-            ax.text(
-                x_end, y_end, f"{pct:.1f}%",
-                ha="center", va="center", fontsize=7.5, color="#444444",
-            )
+        x_end = cx + radius * 1.42 * np.cos(ang)
+        y_end = cy + radius * 1.42 * np.sin(ang)
+        ax.plot(
+            [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.24 * np.cos(ang)],
+            [cy + radius * 1.02 * np.sin(ang), cy + radius * 1.24 * np.sin(ang)],
+            color="#999999", linewidth=0.7,
+        )
+        ax.text(
+            x_end, y_end, f"{label}\n{size:,.0f} ({pct:.1f}%)",
+            ha="center", va="center", fontsize=fontsize, color="#333333",
+        )
     ax.text(
-        0, 0.08, center_top, ha="center", va="center",
-        fontsize=12, fontweight="bold", color="#222222",
+        cx, cy + radius * 0.10, center_top, ha="center", va="center",
+        fontsize=10, fontweight="bold", color="#222222",
     )
     ax.text(
-        0, -0.12, center_bottom, ha="center", va="center",
-        fontsize=8, color="#666666",
+        cx, cy - radius * 0.10, center_bottom, ha="center", va="center",
+        fontsize=6.5, color="#666666",
     )
 
 
@@ -224,16 +217,38 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     source_counts = manifest["source"].map(source_map).value_counts()
 
     fig, axes = plt.subplots(
-        1, 3, figsize=(11.2, 4.4),
-        gridspec_kw={"width_ratios": [0.95, 1.05, 1.45]},
+        1, 3, figsize=(11.6, 4.5),
+        gridspec_kw={"width_ratios": [1.30, 1.00, 1.55]},
     )
 
-    # Panel a: source distribution donut.
+    # Panel a: source distribution donut with labels and a category key.
+    ax = axes[0]
     order = ["Gutenberg", "Fanfiction", "Reddit"]
     sizes = [source_counts[src] for src in order]
     colors = [SOURCE_COLORS[src] for src in order]
-    _donut(axes[0], sizes, colors, "9,388", "narrative units")
-    _panel_label(axes[0], "a")
+    _mini_donut(
+        ax, (-0.48, 0.0), 0.58, sizes, colors, order,
+        "9,388", "units", fontsize=6.3,
+    )
+    # Compact key with the six cognitive categories.
+    key_x = [0.58, 1.12]
+    key_y = [0.55, 0.27, -0.01]
+    for idx, cat in enumerate(CATEGORY_ORDER):
+        col = idx // 3
+        row = idx % 3
+        x0 = key_x[col]
+        y0 = key_y[row]
+        ax.add_patch(Rectangle((x0, y0 - 0.05), 0.10, 0.10,
+                               facecolor=CAT_COLORS[cat], edgecolor="white", linewidth=0.5))
+        ax.text(
+            x0 + 0.14, y0, f"{cat} ({len(TAXONOMY[cat])})",
+            va="center", ha="left", fontsize=6.5, color="#333333",
+        )
+    ax.set_aspect("equal", adjustable="datalim")
+    ax.set_xlim(-1.55, 1.75)
+    ax.set_ylim(-1.35, 1.35)
+    ax.set_autoscale_on(False)
+    _panel_label(ax, "a")
 
     # Panel b: word-count distribution by source.
     ax = axes[1]
@@ -291,26 +306,26 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     for _, block in share_df.groupby("category", sort=False):
         size = len(block)
         y_positions.extend(cursor - np.arange(size))
-        cursor -= size + 0.45
+        cursor -= size + 0.55
     y_positions = np.asarray(y_positions, dtype=float)
+    share_df = share_df.assign(y=y_positions)
     for y, (_, row) in zip(y_positions, share_df.iterrows()):
         ax.barh(
-            y, row["share"], height=0.72,
+            y, row["share"], height=0.58,
             color=CAT_COLORS[row["category"]],
             edgecolor="white", linewidth=0.4,
         )
-        label_x = max(row["share"] + 0.008, 0.045)
         ax.text(
-            label_x, y, f"{row['share'] * 100:.0f}%",
-            va="center", fontsize=6.0, color="#444444",
+            0.81, y, f"{row['share'] * 100:.0f}%",
+            va="center", ha="right", fontsize=7.0, color="#333333",
         )
     ax.set_yticks(y_positions)
-    ax.set_yticklabels(share_df["dimension"], fontsize=6.2)
-    ax.set_xlim(0, 0.90)
+    ax.set_yticklabels(share_df["dimension"], fontsize=7.2)
+    ax.set_xlim(0, 1.05)
     ax.set_ylim(-1.0, max(y_positions) + 0.8)
     ax.xaxis.set_major_formatter(mticker.PercentFormatter(1.0))
-    ax.xaxis.grid(True, alpha=0.2, linewidth=0.5)
-    ax.set_xlabel("Share of dominant assignments", labelpad=4)
+    ax.xaxis.grid(True, alpha=0.15, linewidth=0.5)
+    ax.set_xlabel("Share of dominant assignments", labelpad=5)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     _panel_label(ax, "c")
@@ -318,19 +333,11 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     # Shared bottom legends keep all three panels on the same baseline.
     source_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
     source_labels = [f"{src} ({source_counts[src]:,})" for src in order]
-    category_handles = [Rectangle((0, 0), 1, 1, color=CAT_COLORS[cat]) for cat in CATEGORY_ORDER]
-    category_labels = [f"{cat} ({len(TAXONOMY[cat])} dims)" for cat in CATEGORY_ORDER]
     fig.legend(
         source_handles, source_labels,
         loc="lower center", bbox_to_anchor=(0.5, -0.04),
         ncol=3, frameon=False, fontsize=6.5,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
-    )
-    fig.legend(
-        category_handles, category_labels,
-        loc="lower center", bbox_to_anchor=(0.5, -0.12),
-        ncol=6, frameon=False, fontsize=6.5,
-        handlelength=1.0, handletextpad=0.4, columnspacing=0.8,
     )
 
     fig.tight_layout(w_pad=1.0)
