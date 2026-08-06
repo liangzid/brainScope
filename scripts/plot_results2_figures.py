@@ -139,14 +139,15 @@ def _mini_donut(
         radius=radius,
         startangle=90,
         counterclock=False,
-        wedgeprops=dict(width=radius * 0.50, edgecolor="white", linewidth=1.6),
+        wedgeprops=dict(width=radius * 0.46, edgecolor="white", linewidth=1.6),
     )
     for wedge, size, label in zip(wedges, sizes, labels):
         pct = size / total * 100.0
         ang = np.deg2rad((wedge.theta1 + wedge.theta2) / 2.0)
         label_fontsize = fontsize * (0.85 if pct < 5.0 else 1.0)
-        x_end = cx + radius * 1.30 * np.cos(ang)
-        y_end = cy + radius * 1.30 * np.sin(ang)
+        label_radius = 1.38 if pct < 5.0 else 1.30
+        x_end = cx + radius * label_radius * np.cos(ang)
+        y_end = cy + radius * label_radius * np.sin(ang)
         ax.plot(
             [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.14 * np.cos(ang)],
             [cy + radius * 1.02 * np.sin(ang), cy + radius * 1.14 * np.sin(ang)],
@@ -162,12 +163,12 @@ def _mini_donut(
             ha="center", va="center", fontsize=label_fontsize, color="#333333",
         )
     ax.text(
-        cx, cy + radius * 0.08, center_top, ha="center", va="center",
-        fontsize=9, fontweight="bold", color="#222222",
+        cx, cy + radius * 0.06, center_top, ha="center", va="center",
+        fontsize=9.5, fontweight="bold", color="#222222",
     )
     ax.text(
-        cx, cy - radius * 0.10, center_bottom, ha="center", va="center",
-        fontsize=7, fontweight="bold", color="#222222",
+        cx, cy - radius * 0.08, center_bottom, ha="center", va="center",
+        fontsize=7.5, fontweight="bold", color="#222222",
     )
 
 
@@ -243,21 +244,21 @@ def _draw_share_bars(ax: plt.Axes, share_df: pd.DataFrame, categories: list[str]
             color=CAT_COLORS[row["category"]],
             edgecolor="white", linewidth=0.4,
         )
-        label_x = max(row["share"] + 0.012, 0.05)
+        label_x = max(row["share"] + 0.012, 0.06)
         ax.text(
             label_x, y, f"{row['share'] * 100:.0f}%",
-            va="center", ha="left", fontsize=7.2, color="#333333",
+            va="center", ha="left", fontsize=7.7, color="#333333",
             fontweight="bold",
         )
     ax.set_yticks(y_positions)
     display_names = sub["dimension"].str.replace("_", " ").str.title()
     display_names = display_names.str.replace(r"^Tom ", "ToM ", regex=True)
-    ax.set_yticklabels(display_names, fontsize=6.8)
-    ax.set_xlim(0, 0.95)
+    ax.set_yticklabels(display_names, fontsize=7.3)
+    ax.set_xlim(0, 1.00)
     ax.set_ylim(-0.8, max(y_positions) + 0.6)
     ax.xaxis.set_major_formatter(mticker.PercentFormatter(1.0))
     ax.xaxis.grid(True, alpha=0.15, linewidth=0.5)
-    ax.tick_params(axis="x", labelsize=6.5)
+    ax.tick_params(axis="x", labelsize=7.0)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
@@ -274,12 +275,12 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     source_map = {"gutenberg": "Gutenberg", "fanfiction": "Fanfiction", "reddit": "Reddit"}
     source_counts = manifest["source"].map(source_map).value_counts()
 
-    fig = plt.figure(figsize=(5.4, 5.2))
+    fig = plt.figure(figsize=(5.4, 5.6))
     grid = fig.add_gridspec(
         2, 2,
         height_ratios=[1.15, 1.35],
         width_ratios=[1.12, 1.0],
-        wspace=0.45, hspace=0.55,
+        wspace=0.25, hspace=0.35,
     )
 
     # Panel a: large source distribution donut with direct labels.
@@ -289,11 +290,11 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     colors = [SOURCE_COLORS[src] for src in order]
     _mini_donut(
         ax, (0.0, 0.02), 0.85, sizes, colors, order,
-        "9,388", "units", fontsize=6.0,
+        "9,388", "units", fontsize=6.5,
     )
     ax.set_aspect("equal", adjustable="datalim")
     ax.set_xlim(-1.55, 1.55)
-    ax.set_ylim(-1.30, 1.30)
+    ax.set_ylim(-1.30, 1.40)
     ax.set_autoscale_on(False)
     _panel_label(ax, "a")
 
@@ -308,18 +309,19 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
             edgecolor="white", linewidth=0.4,
         )
     mean_words = float(manifest["word_count"].mean())
-    y_top = ax.get_ylim()[1] * 1.16
+    y_top = ax.get_ylim()[1] * 1.20
     ax.set_ylim(0, y_top)
     ax.axvline(mean_words, color="#333333", linewidth=1.2, linestyle="--", zorder=4)
     ax.text(
-        0.5, 1.03, f"mean = {mean_words:,.0f}",
+        0.5, 1.02, f"mean = {mean_words:,.0f}",
         transform=ax.transAxes, ha="center", va="bottom",
-        fontsize=7, color="#222222", fontweight="bold",
+        fontsize=7.5, color="#222222", fontweight="bold",
     )
-    ax.set_xlabel("Words per unit", fontsize=6.0)
-    ax.set_ylabel("Density", fontsize=6.0)
-    ax.set_xlim(480, 2020)
-    ax.tick_params(labelsize=5.8)
+    ax.set_xlabel("Words per unit", fontsize=6.5, labelpad=4)
+    ax.set_ylabel("Density", fontsize=6.5)
+    ax.set_xlim(480, 2040)
+    ax.set_xticks([500, 1000, 1500, 2000])
+    ax.tick_params(labelsize=6.0)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"{x:.3f}"))
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -346,25 +348,25 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     ax_c2 = fig.add_subplot(grid[1, 1])
     _draw_share_bars(ax_c1, share_df, ["Social", "ToM", "Emotion"])
     _draw_share_bars(ax_c2, share_df, ["Moral", "Narrative", "Epistemic"])
-    ax_c1.set_title("Social, ToM and Emotion", fontsize=7, fontweight="bold", pad=6)
-    ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7, fontweight="bold", pad=6)
+    ax_c1.set_title("Social, ToM and Emotion", fontsize=7.5, fontweight="bold", pad=6)
+    ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7.5, fontweight="bold", pad=6)
     _panel_label(ax_c1, "c")
-    fig.text(0.5, 0.028, "Share of dominant assignments", ha="center", fontsize=6.3)
+    fig.text(0.5, 0.028, "Share of dominant assignments", ha="center", fontsize=6.8)
 
     # Shared bottom legends for source and category colour mappings.
     source_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
     fig.legend(
         source_handles, order,
         loc="lower center", bbox_to_anchor=(0.5, -0.02),
-        ncol=3, frameon=False, fontsize=6.5,
+        ncol=3, frameon=False, fontsize=7,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
     )
     category_handles = [Rectangle((0, 0), 1, 1, color=CAT_COLORS[cat]) for cat in CATEGORY_ORDER]
     category_labels = [f"{cat} ({len(TAXONOMY[cat])})" for cat in CATEGORY_ORDER]
     fig.legend(
         category_handles, category_labels,
-        loc="lower center", bbox_to_anchor=(0.5, -0.10),
-        ncol=6, frameon=False, fontsize=6.5,
+        loc="lower center", bbox_to_anchor=(0.5, -0.12),
+        ncol=6, frameon=False, fontsize=7,
         handlelength=1.0, handletextpad=0.4, columnspacing=0.8,
     )
 
