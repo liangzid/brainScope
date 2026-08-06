@@ -97,9 +97,11 @@ plt.rcParams.update(CUSTOM_RCPARAMS)
 
 def _panel_label(ax: plt.Axes, label: str) -> None:
     """Draw a bold panel label above the top-left corner of an axis."""
-    ax.text(
-        -0.22, 1.10, label, transform=ax.transAxes,
-        fontsize=10, fontweight="bold", va="bottom", ha="left",
+    fig = ax.figure
+    pos = ax.get_position()
+    fig.text(
+        pos.x0 - 0.008, pos.y1 + 0.015, label,
+        ha="right", va="bottom", fontsize=10, fontweight="bold",
     )
 
 
@@ -222,6 +224,7 @@ def _draw_share_bars(
     share_df: pd.DataFrame,
     categories: list[str],
     pad_rows: int = 0,
+    mirror: bool = False,
 ) -> None:
     """Draw horizontal bars for the dominant-assignment share of dimensions.
 
@@ -248,13 +251,19 @@ def _draw_share_bars(
             color=CAT_COLORS[row["category"]],
             edgecolor="white", linewidth=0.4,
         )
-        label_x = max(row["share"] + 0.012, 0.06)
+        if mirror:
+            label_x = min(row["share"] - 0.012, 0.94)
+        else:
+            label_x = max(row["share"] + 0.012, 0.06)
         ax.text(
             label_x, y, f"{row['share'] * 100:.0f}%",
-            va="center", ha="left",
+            va="center", ha="right" if mirror else "left",
             fontsize=7.2, color="#333333",
             fontweight="bold",
         )
+    if mirror:
+        ax.invert_xaxis()
+        ax.set_xlim(1.0, 0.0)
     ax.set_yticks(y_positions)
     display_names = sub["dimension"].str.replace("_", " ").str.title()
     display_names = display_names.str.replace(r"^Tom ", "ToM ", regex=True)
@@ -298,7 +307,6 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     ax.set_xlim(-1.55, 1.55)
     ax.set_ylim(-1.30, 1.40)
     ax.set_autoscale_on(False)
-    _panel_label(ax, "a")
 
     # Panel b: word-count distribution by source.
     ax = fig.add_subplot(top[0, 1])
@@ -334,7 +342,6 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    _panel_label(ax, "b")
 
     # Panel c: dominant-assignment share of all 31 dimensions, split into
     # two side-by-side bar panels so that every row stays readable.
@@ -355,17 +362,16 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
 
     ax_c1 = fig.add_subplot(bottom[0, 0])
     ax_c2 = fig.add_subplot(bottom[0, 1])
-    _draw_share_bars(ax_c1, share_df, ["Social", "ToM", "Emotion"])
+    _draw_share_bars(ax_c1, share_df, ["Social", "ToM", "Emotion"], mirror=True)
     _draw_share_bars(ax_c2, share_df, ["Moral", "Narrative", "Epistemic"], pad_rows=1)
     # Move the y axis and y labels of the left bar chart to its right side,
     # so the two sub-panels face each other symmetrically.
     ax_c1.yaxis.tick_right()
     ax_c1.yaxis.set_label_position("right")
     ax_c1.spines["left"].set_visible(False)
-    ax_c1.spines["right"].set_visible(False)
+    ax_c1.spines["right"].set_visible(True)
     ax_c1.set_title("Social, ToM and Emotion", fontsize=7.5, fontweight="bold", pad=8)
     ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7.5, fontweight="bold", pad=8)
-    _panel_label(ax_c1, "c")
     fig.text(0.5, 0.130, "Share of dominant assignments", ha="center", fontsize=6.8)
 
     # Shared bottom legends for source and category colour mappings.
@@ -386,6 +392,15 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     )
 
     fig.subplots_adjust(left=0.10, right=0.97, top=0.94, bottom=0.17)
+    fig.text(
+        0.055, fig.axes[0].get_position().y1 + 0.015, "a",
+        ha="left", va="bottom", fontsize=10, fontweight="bold",
+    )
+    _panel_label(fig.axes[1], "b")
+    fig.text(
+        0.055, fig.axes[2].get_position().y1 + 0.015, "c",
+        ha="left", va="bottom", fontsize=10, fontweight="bold",
+    )
     _report_axes(fig, "corpus")
     out_path = FIG_DIR / output_name
     fig.savefig(out_path)
@@ -594,13 +609,10 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     )
 
     _plot_scatter_panel(axes[0], data["scatter"], data["correlations"])
-    _panel_label(axes[0], "a")
 
     _plot_forest_panel(axes[1], data["per_narrative"])
-    _panel_label(axes[1], "b")
 
     _plot_block_heatmap_panel(axes[2], data["block"], data["corr_matrix"])
-    _panel_label(axes[2], "c")
 
     narrative_handles = [
         Rectangle((0, 0), 1, 1, color=NARRATIVE_COLORS[i])
@@ -615,6 +627,9 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     )
 
     fig.subplots_adjust(left=0.070, right=0.920, top=0.89, bottom=0.30, wspace=0.66)
+    _panel_label(axes[0], "a")
+    _panel_label(axes[1], "b")
+    _panel_label(axes[2], "c")
     return fig
 
 
