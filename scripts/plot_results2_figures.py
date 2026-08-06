@@ -252,7 +252,7 @@ def _draw_share_bars(
             edgecolor="white", linewidth=0.4,
         )
         if mirror:
-            label_x = min(row["share"] - 0.012, 0.94)
+            label_x = min(row["share"] + 0.012, 0.97)
         else:
             label_x = max(row["share"] + 0.012, 0.06)
         ax.text(
@@ -261,9 +261,6 @@ def _draw_share_bars(
             fontsize=7.2, color="#333333",
             fontweight="bold",
         )
-    if mirror:
-        ax.invert_xaxis()
-        ax.set_xlim(1.0, 0.0)
     ax.set_yticks(y_positions)
     display_names = sub["dimension"].str.replace("_", " ").str.title()
     display_names = display_names.str.replace(r"^Tom ", "ToM ", regex=True)
@@ -275,6 +272,10 @@ def _draw_share_bars(
     ax.tick_params(axis="x", labelsize=7.0)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    if mirror:
+        # REVIEW: invert AFTER set_xlim, otherwise set_xlim(0, 1) resets the
+        # axis direction and the left chart silently falls back to left-aligned.
+        ax.invert_xaxis()
 
 
 def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
