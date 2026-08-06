@@ -98,7 +98,7 @@ plt.rcParams.update(CUSTOM_RCPARAMS)
 def _panel_label(ax: plt.Axes, label: str) -> None:
     """Draw a bold panel label above the top-left corner of an axis."""
     ax.text(
-        -0.17, 1.10, label, transform=ax.transAxes,
+        -0.22, 1.10, label, transform=ax.transAxes,
         fontsize=10, fontweight="bold", va="bottom", ha="left",
     )
 
@@ -217,12 +217,15 @@ def _block_permutation_p(
 
 # ── Corpus statistics figure ────────────────────────────────────────────
 
-def _draw_share_bars(ax: plt.Axes, share_df: pd.DataFrame, categories: list[str]) -> None:
+def _draw_share_bars(
+    ax: plt.Axes,
+    share_df: pd.DataFrame,
+    categories: list[str],
+) -> None:
     """Draw horizontal bars for the dominant-assignment share of dimensions.
 
     Dimensions are ordered by category and then by descending share, with a
-    small gap between category blocks. Value labels form a right-aligned
-    column so that the panel stays scannable.
+    small gap between category blocks. Value labels sit at the bar tips.
     """
     blocks = []
     for cat in categories:
@@ -247,7 +250,8 @@ def _draw_share_bars(ax: plt.Axes, share_df: pd.DataFrame, categories: list[str]
         label_x = max(row["share"] + 0.012, 0.06)
         ax.text(
             label_x, y, f"{row['share'] * 100:.0f}%",
-            va="center", ha="left", fontsize=7.7, color="#333333",
+            va="center", ha="left",
+            fontsize=7.7, color="#333333",
             fontweight="bold",
         )
     ax.set_yticks(y_positions)
@@ -351,13 +355,13 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     ax_c1.set_title("Social, ToM and Emotion", fontsize=7.5, fontweight="bold", pad=6)
     ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7.5, fontweight="bold", pad=6)
     _panel_label(ax_c1, "c")
-    fig.text(0.5, 0.028, "Share of dominant assignments", ha="center", fontsize=6.8)
+    fig.text(0.5, 0.130, "Share of dominant assignments", ha="center", fontsize=6.8)
 
     # Shared bottom legends for source and category colour mappings.
     source_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
     fig.legend(
         source_handles, order,
-        loc="lower center", bbox_to_anchor=(0.5, -0.02),
+        loc="lower center", bbox_to_anchor=(0.5, 0.085),
         ncol=3, frameon=False, fontsize=7,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
     )
@@ -365,7 +369,7 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     category_labels = [f"{cat} ({len(TAXONOMY[cat])})" for cat in CATEGORY_ORDER]
     fig.legend(
         category_handles, category_labels,
-        loc="lower center", bbox_to_anchor=(0.5, -0.12),
+        loc="lower center", bbox_to_anchor=(0.5, 0.035),
         ncol=6, frameon=False, fontsize=7,
         handlelength=1.0, handletextpad=0.4, columnspacing=0.8,
     )
@@ -425,19 +429,19 @@ def _plot_scatter_panel(
     raw_r = row["raw_r"].values[0]
     n = int(row["n"].values[0])
 
-    ax.set_xlabel("LLM social presence")
+    ax.set_xlabel("LLM social presence", labelpad=34)
     ax.set_ylabel("Human social rating")
     ax.set_xlim(-3, 103)
     ax.set_ylim(-3, 103)
     ax.set_xticks([0, 25, 50, 75, 100])
     ax.set_yticks([0, 25, 50, 75, 100])
     ax.grid(alpha=0.25, linewidth=0.5)
-    ax.set_title("LLM versus human social ratings", fontsize=8.5, pad=5)
+    ax.set_title("LLM versus human social ratings", fontsize=9.5, pad=5)
     ax.text(
-        0.5, -0.26,
+        0.5, -0.16,
         f"partial $r$ = {partial_r:+.3f}, raw $r$ = {raw_r:+.3f}, $n$ = {n}",
         transform=ax.transAxes, ha="center", va="top",
-        fontsize=7, color="#555555",
+        fontsize=8, color="#555555",
     )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -461,8 +465,8 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
             elinewidth=1.6, markeredgewidth=0.7, markeredgecolor="white", zorder=3,
         )
         ax.text(
-            1.04, y_positions[i], f"{r_val:+.3f}",
-            va="center", fontsize=6.5, color="#444444",
+            1.02, y_positions[i], f"{r_val:+.3f}",
+            va="center", fontsize=8, color="#444444",
             transform=ax.get_yaxis_transform(),
         )
 
@@ -483,22 +487,19 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
     ax.axvline(0, color="#666666", linewidth=1.0, alpha=0.45, zorder=0)
     ax.grid(axis="x", alpha=0.2, linewidth=0.5)
     ax.set_yticks(y_positions)
-    ax.set_yticklabels([f"Narrative {int(n)}" for n in narratives], fontsize=7)
-    ax.set_xlabel("Pearson $r$", labelpad=6)
+    ax.set_yticklabels([f"Narrative {int(n)}" for n in narratives], fontsize=8)
+    ax.set_xticks([-0.5, 0.0, 0.5, 1.0])
+    ax.tick_params(axis="x", labelsize=7.5)
+    ax.set_xlabel("Pearson $r$", labelpad=34)
     ax.set_xlim(-0.85, 1.45)
     ax.set_ylim(-0.8, len(narratives) + 0.55)
     p_str = "$p$ < 0.001" if meta_p < 0.001 else f"$p$ = {meta_p:.4f}"
-    ax.set_title("Per-narrative agreement", fontsize=8.5, pad=5)
+    ax.set_title("Per-narrative agreement", fontsize=9.5, pad=5)
     ax.text(
-        0.5, -0.26,
+        0.5, -0.16,
         f"meta $r$ = {meta_r:+.3f}, {p_str}",
         transform=ax.transAxes, ha="center", va="top",
-        fontsize=7, color="#555555",
-    )
-    ax.text(
-        1.05, len(narratives) + 0.30, "r",
-        va="bottom", fontsize=6.5, color="#444444",
-        transform=ax.get_yaxis_transform(),
+        fontsize=8, color="#555555",
     )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -518,15 +519,15 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
             fontweight = "bold" if i == j else "normal"
             ax.text(
                 j, i, f"{value:.2f}", ha="center", va="center",
-                fontsize=7, color=color, fontweight=fontweight,
+                fontsize=8, color=color, fontweight=fontweight,
             )
 
     ax.set_xticks(range(len(CATEGORY_ORDER)))
     ax.set_yticks(range(len(CATEGORY_ORDER)))
-    ax.set_xticklabels(CATEGORY_ORDER, rotation=45, ha="right", fontsize=6.5)
-    ax.set_yticklabels(CATEGORY_ORDER, fontsize=6.5)
-    ax.tick_params(axis="x", pad=5)
-    ax.tick_params(axis="y", pad=6)
+    ax.set_xticklabels(CATEGORY_ORDER, rotation=45, ha="right", fontsize=7.2)
+    ax.set_yticklabels(CATEGORY_ORDER, fontsize=8)
+    ax.tick_params(axis="x", pad=4)
+    ax.tick_params(axis="y", pad=3)
     for tick, cat in zip(ax.get_xticklabels(), CATEGORY_ORDER):
         tick.set_color(CAT_COLORS[cat])
     for tick, cat in zip(ax.get_yticklabels(), CATEGORY_ORDER):
@@ -542,19 +543,19 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
     labels = np.array([dim2cat()[d] for d in dims])
     p_value = _block_permutation_p(full_mat, labels)
 
-    ax.set_title("Convergent and discriminant validity", fontsize=8.5, pad=5)
+    ax.set_title("Convergent and discriminant validity", fontsize=9.5, pad=5)
     ax.text(
-        0.5, -0.28,
-        f"within = {within:.2f}, between = {between:.2f}, permutation $p$ = {p_value:.3f}",
+        0.5, -0.30,
+        f"within = {within:.2f}, between = {between:.2f}, $p$ = {p_value:.3f}",
         transform=ax.transAxes, ha="center", va="top",
-        fontsize=7, color="#555555",
+        fontsize=8, color="#555555",
     )
     print(
         f"  Block validity: within = {within:.4f}, between = {between:.4f}, "
         f"permutation p = {p_value:.4f}"
     )
 
-    cbar = plt.colorbar(im, ax=ax, fraction=0.05, pad=0.12)
+    cbar = plt.colorbar(im, ax=ax, fraction=0.045, pad=0.07)
     cbar.set_label("Mean |Pearson r|", fontsize=9, labelpad=4)
     cbar.ax.tick_params(labelsize=7)
 
@@ -564,12 +565,11 @@ def dim2cat() -> dict[str, str]:
     return {dim: cat for cat, dims in TAXONOMY.items() for dim in dims}
 
 
-def plot_annotation_validation(output_name: str = "fig_2_annotation_validation.pdf") -> None:
-    """Plot the three-panel annotation validation composite figure."""
-    data = _load_validation_data()
+def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
+    """Assemble the three-panel annotation validation figure."""
     fig, axes = plt.subplots(
-        1, 3, figsize=(5.6, 2.7),
-        gridspec_kw={"width_ratios": [1.05, 0.90, 1.10]},
+        1, 3, figsize=(7.2, 3.4),
+        gridspec_kw={"width_ratios": [0.90, 0.80, 2.30]},
     )
 
     _plot_scatter_panel(axes[0], data["scatter"], data["correlations"])
@@ -588,12 +588,19 @@ def plot_annotation_validation(output_name: str = "fig_2_annotation_validation.p
     fig.legend(
         narrative_handles,
         [f"Narrative {i + 1}" for i in range(8)],
-        loc="lower center", bbox_to_anchor=(0.5, -0.03),
-        ncol=4, frameon=False, fontsize=6,
+        loc="lower center", bbox_to_anchor=(0.5, -0.09),
+        ncol=4, frameon=False, fontsize=8,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
     )
 
-    fig.tight_layout(w_pad=1.2)
+    fig.subplots_adjust(left=0.070, right=0.935, top=0.89, bottom=0.30, wspace=0.50)
+    return fig
+
+
+def plot_annotation_validation(output_name: str = "fig_2_annotation_validation.pdf") -> None:
+    """Plot the three-panel annotation validation composite figure."""
+    data = _load_validation_data()
+    fig = _build_validation_figure(data)
     _report_axes(fig, "validation")
     out_path = FIG_DIR / output_name
     fig.savefig(out_path)
