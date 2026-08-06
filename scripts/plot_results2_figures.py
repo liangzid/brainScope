@@ -139,16 +139,17 @@ def _mini_donut(
         radius=radius,
         startangle=90,
         counterclock=False,
-        wedgeprops=dict(width=radius * 0.44, edgecolor="white", linewidth=1.2),
+        wedgeprops=dict(width=radius * 0.50, edgecolor="white", linewidth=1.6),
     )
     for wedge, size, label in zip(wedges, sizes, labels):
         pct = size / total * 100.0
         ang = np.deg2rad((wedge.theta1 + wedge.theta2) / 2.0)
-        x_end = cx + radius * 1.50 * np.cos(ang)
-        y_end = cy + radius * 1.50 * np.sin(ang)
+        label_fontsize = fontsize * (0.85 if pct < 5.0 else 1.0)
+        x_end = cx + radius * 1.30 * np.cos(ang)
+        y_end = cy + radius * 1.30 * np.sin(ang)
         ax.plot(
-            [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.26 * np.cos(ang)],
-            [cy + radius * 1.02 * np.sin(ang), cy + radius * 1.26 * np.sin(ang)],
+            [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.14 * np.cos(ang)],
+            [cy + radius * 1.02 * np.sin(ang), cy + radius * 1.14 * np.sin(ang)],
             color="#999999", linewidth=0.7,
         )
         label_text = (
@@ -158,10 +159,10 @@ def _mini_donut(
         )
         ax.text(
             x_end, y_end, label_text,
-            ha="center", va="center", fontsize=fontsize, color="#333333",
+            ha="center", va="center", fontsize=label_fontsize, color="#333333",
         )
     ax.text(
-        cx, cy + radius * 0.10, center_top, ha="center", va="center",
+        cx, cy + radius * 0.08, center_top, ha="center", va="center",
         fontsize=9, fontweight="bold", color="#222222",
     )
     ax.text(
@@ -268,7 +269,6 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     side-by-side bar panels. The native width is close to the journal text
     width so that fonts remain readable after scaling.
     """
-    plt.style.use("ggplot")
     manifest = pd.read_parquet(BENCH_MANIFEST)
     classified = pd.read_parquet(BENCH_CLASSIFIED)
     source_map = {"gutenberg": "Gutenberg", "fanfiction": "Fanfiction", "reddit": "Reddit"}
@@ -277,35 +277,23 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     fig = plt.figure(figsize=(5.4, 5.2))
     grid = fig.add_gridspec(
         2, 2,
-        height_ratios=[1.0, 1.5],
+        height_ratios=[1.15, 1.35],
         width_ratios=[1.12, 1.0],
         wspace=0.45, hspace=0.55,
     )
 
-    # Panel a: source distribution donut with labels and a category key.
+    # Panel a: large source distribution donut with direct labels.
     ax = fig.add_subplot(grid[0, 0])
     order = ["Gutenberg", "Fanfiction", "Reddit"]
     sizes = [source_counts[src] for src in order]
     colors = [SOURCE_COLORS[src] for src in order]
     _mini_donut(
-        ax, (-0.24, 0.14), 0.66, sizes, colors, order,
+        ax, (0.0, 0.02), 0.85, sizes, colors, order,
         "9,388", "units", fontsize=6.0,
     )
-    # Two-column key with the six cognitive categories below the donut.
-    key_x = [-0.70, 0.30]
-    key_y = [-1.00, -1.22, -1.44]
-    for idx, cat in enumerate(CATEGORY_ORDER):
-        x0 = key_x[idx // 3]
-        y0 = key_y[idx % 3]
-        ax.add_patch(Rectangle((x0, y0 - 0.045), 0.09, 0.09,
-                               facecolor=CAT_COLORS[cat], edgecolor="white", linewidth=0.4))
-        ax.text(
-            x0 + 0.13, y0, f"{cat} ({len(TAXONOMY[cat])})",
-            va="center", ha="left", fontsize=6.5, color="#333333",
-        )
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_xlim(-1.35, 1.35)
-    ax.set_ylim(-1.85, 1.40)
+    ax.set_xlim(-1.55, 1.55)
+    ax.set_ylim(-1.30, 1.30)
     ax.set_autoscale_on(False)
     _panel_label(ax, "a")
 
@@ -326,21 +314,13 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     ax.text(
         0.5, 1.03, f"mean = {mean_words:,.0f}",
         transform=ax.transAxes, ha="center", va="bottom",
-        fontsize=6.5, color="#222222", fontweight="bold",
+        fontsize=7, color="#222222", fontweight="bold",
     )
     ax.set_xlabel("Words per unit", fontsize=6.0)
     ax.set_ylabel("Density", fontsize=6.0)
     ax.set_xlim(480, 2020)
-    ax.tick_params(labelsize=5.4)
+    ax.tick_params(labelsize=5.8)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"{x:.3f}"))
-    source_legend_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
-    ax.legend(
-        source_legend_handles,
-        order,
-        loc="lower left", bbox_to_anchor=(0.02, 0.02),
-        frameon=False, fontsize=5.3,
-        handlelength=1.0, handletextpad=0.4,
-    )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     _panel_label(ax, "b")
@@ -366,19 +346,34 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     ax_c2 = fig.add_subplot(grid[1, 1])
     _draw_share_bars(ax_c1, share_df, ["Social", "ToM", "Emotion"])
     _draw_share_bars(ax_c2, share_df, ["Moral", "Narrative", "Epistemic"])
-    ax_c1.set_title("Social, ToM and Emotion", fontsize=7, fontweight="bold", pad=3)
-    ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7, fontweight="bold", pad=3)
+    ax_c1.set_title("Social, ToM and Emotion", fontsize=7, fontweight="bold", pad=6)
+    ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7, fontweight="bold", pad=6)
     _panel_label(ax_c1, "c")
     fig.text(0.5, 0.028, "Share of dominant assignments", ha="center", fontsize=6.3)
 
-    fig.subplots_adjust(left=0.10, right=0.97, top=0.94, bottom=0.11)
+    # Shared bottom legends for source and category colour mappings.
+    source_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
+    fig.legend(
+        source_handles, order,
+        loc="lower center", bbox_to_anchor=(0.5, -0.02),
+        ncol=3, frameon=False, fontsize=6.5,
+        handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
+    )
+    category_handles = [Rectangle((0, 0), 1, 1, color=CAT_COLORS[cat]) for cat in CATEGORY_ORDER]
+    category_labels = [f"{cat} ({len(TAXONOMY[cat])})" for cat in CATEGORY_ORDER]
+    fig.legend(
+        category_handles, category_labels,
+        loc="lower center", bbox_to_anchor=(0.5, -0.10),
+        ncol=6, frameon=False, fontsize=6.5,
+        handlelength=1.0, handletextpad=0.4, columnspacing=0.8,
+    )
+
+    fig.subplots_adjust(left=0.10, right=0.97, top=0.94, bottom=0.17)
     _report_axes(fig, "corpus")
     out_path = FIG_DIR / output_name
     fig.savefig(out_path)
     plt.close(fig)
     print(f"  → {out_path}")
-    plt.style.use("default")
-    plt.rcParams.update(CUSTOM_RCPARAMS)
 
 
 # ── Annotation validation figure ────────────────────────────────────────
