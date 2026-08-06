@@ -440,7 +440,7 @@ def _plot_scatter_panel(
         ax.scatter(
             x_vals, y_vals,
             c=NARRATIVE_COLORS[i], s=30, edgecolors="white",
-            linewidth=0.4, zorder=3, alpha=0.7,
+            linewidth=0.4, zorder=3, alpha=0.75,
         )
 
     mask = scatter_df[llm_dim].notna() & scatter_df[human_dim].notna()
@@ -462,13 +462,13 @@ def _plot_scatter_panel(
     ax.set_ylim(-3, 103)
     ax.set_xticks([0, 25, 50, 75, 100])
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.grid(alpha=0.25, linewidth=0.5)
-    ax.set_title("LLM versus human social ratings", fontsize=9.5, pad=5)
+    ax.grid(alpha=0.20, linewidth=0.5)
+    ax.set_title("LLM versus human social ratings", fontsize=11, pad=10)
     ax.text(
-        0.5, -0.33,
+        0.5, -0.30,
         f"partial $r$ = {partial_r:+.3f}, raw $r$ = {raw_r:+.3f}, $n$ = {n}",
         transform=ax.transAxes, ha="center", va="top",
-        fontsize=8, color="#555555",
+        fontsize=9.5, color="#444444",
     )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -488,47 +488,48 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
         r_val, lo, hi = row["r"], row["ci_lower"], row["ci_upper"]
         ax.errorbar(
             r_val, y_positions[i], xerr=[[r_val - lo], [hi - r_val]],
-            fmt="o", color=NARRATIVE_COLORS[i], capsize=3, markersize=6.5,
-            elinewidth=1.6, markeredgewidth=0.7, markeredgecolor="white", zorder=3,
+            fmt="o", color=NARRATIVE_COLORS[i], capsize=3, markersize=7,
+            elinewidth=1.5, markeredgewidth=0.7, markeredgecolor="white", zorder=3,
         )
         ax.text(
             # REVIEW: use ax.transData (live limits), not ax.get_yaxis_transform(),
             # which caches a stale data transform after set_xlim and shifted labels.
-            1.60, y_positions[i], f"{r_val:+.3f}",
-            va="center", fontsize=7.0, color="#444444",
+            1.22, y_positions[i], f"{r_val:.3f}",
+            va="center", fontsize=8, color="#444444",
             transform=ax.transData,
         )
 
     meta_r = sub["meta_r"].iloc[0]
     meta_p = sub["meta_p"].iloc[0]
-    diamond_hw = 0.22
+    diamond_hw = 0.14
     diamond = Polygon(
         [
             (meta_r, 0),
-            (meta_r + diamond_hw, 0.20),
+            (meta_r + diamond_hw, 0.16),
             (meta_r, 0.40),
-            (meta_r - diamond_hw, 0.20),
+            (meta_r - diamond_hw, 0.16),
         ],
         facecolor="#333333", edgecolor="#111111", linewidth=0.8, zorder=5,
     )
     ax.add_patch(diamond)
 
-    ax.axvline(0, color="#666666", linewidth=1.0, alpha=0.45, zorder=0)
-    ax.grid(axis="x", alpha=0.2, linewidth=0.5)
+    ax.axvline(0.8, color="#dddddd", linewidth=0.5, zorder=0)
+    ax.axvline(0, color="#222222", linewidth=1.1, alpha=0.65, zorder=0)
+    ax.grid(axis="x", alpha=0.18, linewidth=0.5)
     ax.set_yticks(y_positions)
-    ax.set_yticklabels([f"Narrative {int(n)}" for n in narratives], fontsize=8)
+    ax.set_yticklabels([f"Narrative {int(n)}" for n in narratives], fontsize=8.5)
     ax.set_xticks([-0.5, 0.0, 0.5, 1.0])
-    ax.tick_params(axis="x", labelsize=7.2)
+    ax.tick_params(axis="x", labelsize=8.5)
     ax.set_xlabel("Pearson $r$", labelpad=8)
-    ax.set_xlim(-0.85, 1.30)
-    ax.set_ylim(-0.8, len(narratives) + 0.55)
+    ax.set_xlim(-0.60, 1.65)
+    ax.set_ylim(-1.0, len(narratives) + 0.55)
     p_str = "$p$ < 0.001" if meta_p < 0.001 else f"$p$ = {meta_p:.4f}"
-    ax.set_title("Per-narrative agreement", fontsize=9.5, pad=5)
+    ax.set_title("Per-narrative agreement", fontsize=11, pad=8)
     ax.text(
-        0.5, -0.33,
+        0.5, -0.30,
         f"meta $r$ = {meta_r:+.3f}, {p_str}",
         transform=ax.transAxes, ha="center", va="top",
-        fontsize=8, color="#555555",
+        fontsize=9.5, color="#444444",
     )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -548,15 +549,15 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
             fontweight = "bold" if i == j else "normal"
             ax.text(
                 j, i, f"{value:.2f}", ha="center", va="center",
-                fontsize=8, color=color, fontweight=fontweight,
+                fontsize=10, color=color, fontweight=fontweight,
             )
 
     ax.set_xticks(range(len(CATEGORY_ORDER)))
     ax.set_yticks(range(len(CATEGORY_ORDER)))
-    ax.set_xticklabels(CATEGORY_ORDER, rotation=45, ha="right", fontsize=7.2)
-    ax.set_yticklabels(CATEGORY_ORDER, fontsize=8)
-    ax.tick_params(axis="x", pad=8)
-    ax.tick_params(axis="y", pad=6)
+    ax.set_xticklabels(CATEGORY_ORDER, fontsize=9)
+    ax.set_yticklabels(CATEGORY_ORDER, fontsize=9)
+    ax.tick_params(axis="x", pad=6)
+    ax.tick_params(axis="y", pad=4)
     for tick, cat in zip(ax.get_xticklabels(), CATEGORY_ORDER):
         tick.set_color(CAT_COLORS[cat])
     for tick, cat in zip(ax.get_yticklabels(), CATEGORY_ORDER):
@@ -572,21 +573,21 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
     labels = np.array([dim2cat()[d] for d in dims])
     p_value = _block_permutation_p(full_mat, labels)
 
-    ax.set_title("Convergent and discriminant validity", fontsize=9.5, pad=5)
+    ax.set_title("Convergent and discriminant validity", fontsize=11, pad=8)
     ax.text(
-        0.5, -0.38,
+        0.5, -0.24,
         f"within = {within:.2f}, between = {between:.2f}, $p$ = {p_value:.3f}",
         transform=ax.transAxes, ha="center", va="top",
-        fontsize=8, color="#555555",
+        fontsize=9.5, color="#444444",
     )
     print(
         f"  Block validity: within = {within:.4f}, between = {between:.4f}, "
         f"permutation p = {p_value:.4f}"
     )
 
-    cbar = plt.colorbar(im, ax=ax, fraction=0.04, pad=0.06)
-    cbar.set_label("Mean |Pearson r|", fontsize=9, labelpad=12)
-    cbar.ax.tick_params(labelsize=7)
+    cbar = plt.colorbar(im, ax=ax, fraction=0.05, pad=0.04)
+    cbar.set_label("Mean |Pearson r|", fontsize=9.5, labelpad=14)
+    cbar.ax.tick_params(labelsize=8)
 
 
 def dim2cat() -> dict[str, str]:
@@ -597,23 +598,22 @@ def dim2cat() -> dict[str, str]:
 def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     """Assemble the three-panel annotation validation figure.
 
-    Layout constants below were tuned iteratively against an objective
-    text-bounding-box audit (scripts/audit_results2_validation.py) and mmx
-    vision review of both the standalone PDF and the rendered journal page.
-    The legend is anchored below the canvas on purpose: savefig uses a tight
-    bounding box, so it is included in the output without squeezing the axes.
-    REVIEW: confirm the panel widths and margins at the final journal scale.
+    Two-row layout after mmx aesthetic review: panels a (scatter) and b
+    (forest plot) share the top row with wide landscape axes, and panel c
+    (block correlation heatmap) spans the full width below so that category
+    labels can stay horizontal. The legend is anchored below the canvas on
+    purpose: savefig uses a tight bounding box, so it is included in the
+    output without squeezing the axes.
+    REVIEW: confirm panel proportions and fonts at the final journal scale.
     """
-    fig, axes = plt.subplots(
-        1, 3, figsize=(7.2, 3.4),
-        gridspec_kw={"width_ratios": [0.85, 1.00, 2.10]},
-    )
+    fig = plt.figure(figsize=(7.4, 5.6))
+    ax_a = fig.add_axes([0.075, 0.600, 0.340, 0.300])
+    ax_b = fig.add_axes([0.520, 0.600, 0.420, 0.300])
+    ax_c = fig.add_axes([0.090, 0.125, 0.795, 0.280])
 
-    _plot_scatter_panel(axes[0], data["scatter"], data["correlations"])
-
-    _plot_forest_panel(axes[1], data["per_narrative"])
-
-    _plot_block_heatmap_panel(axes[2], data["block"], data["corr_matrix"])
+    _plot_scatter_panel(ax_a, data["scatter"], data["correlations"])
+    _plot_forest_panel(ax_b, data["per_narrative"])
+    _plot_block_heatmap_panel(ax_c, data["block"], data["corr_matrix"])
 
     narrative_handles = [
         Rectangle((0, 0), 1, 1, color=NARRATIVE_COLORS[i])
@@ -622,15 +622,14 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     fig.legend(
         narrative_handles,
         [f"Narrative {i + 1}" for i in range(8)],
-        loc="lower center", bbox_to_anchor=(0.5, -0.11),
-        ncol=8, frameon=False, fontsize=8,
-        handlelength=1.0, handletextpad=0.3, columnspacing=1.4,
+        loc="lower center", bbox_to_anchor=(0.5, -0.06),
+        ncol=4, frameon=False, fontsize=8.5,
+        handlelength=1.0, handletextpad=0.4, columnspacing=1.2,
     )
 
-    fig.subplots_adjust(left=0.070, right=0.920, top=0.89, bottom=0.30, wspace=0.66)
-    _panel_label(axes[0], "a")
-    _panel_label(axes[1], "b")
-    _panel_label(axes[2], "c")
+    _panel_label(ax_a, "a")
+    _panel_label(ax_b, "b")
+    _panel_label(ax_c, "c")
     return fig
 
 
