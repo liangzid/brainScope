@@ -59,9 +59,9 @@ CAT_COLORS = {
     "Epistemic": "#56B4E9",
 }
 SOURCE_COLORS = {
-    "Gutenberg": "#0072B2",
-    "Fanfiction": "#E69F00",
-    "Reddit": "#009E73",
+    "Gutenberg": "#4477AA",
+    "Fanfiction": "#EE6677",
+    "Reddit": "#228833",
 }
 NARRATIVE_COLORS = [
     "#1b9e77", "#d95f02", "#7570b3", "#e7298a",
@@ -80,11 +80,11 @@ TAXONOMY: dict[str, list[str]] = {
 plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["Liberation Serif", "DejaVu Serif", "Times New Roman"],
-    "font.size": 9,
-    "axes.titlesize": 9,
-    "axes.labelsize": 9,
-    "xtick.labelsize": 8,
-    "ytick.labelsize": 8,
+    "font.size": 10.5,
+    "axes.titlesize": 10.5,
+    "axes.labelsize": 11,
+    "xtick.labelsize": 9.5,
+    "ytick.labelsize": 9.5,
     "figure.dpi": 150,
     "savefig.dpi": 300,
     "savefig.bbox": "tight",
@@ -98,13 +98,13 @@ def _panel_label(ax: plt.Axes, label: str) -> None:
     """Draw a bold panel label above the top-left corner of an axis."""
     ax.text(
         -0.17, 1.10, label, transform=ax.transAxes,
-        fontsize=13, fontweight="bold", va="bottom", ha="left",
+        fontsize=10, fontweight="bold", va="bottom", ha="left",
     )
 
 
 def _report_axes(fig: plt.Figure, name: str) -> None:
     """Print the axes boxes so the shared baseline can be verified."""
-    for i, ax in enumerate(fig.axes[:3]):
+    for i, ax in enumerate(fig.axes):
         x0, y0, width, height = ax.get_position().bounds
         print(
             f"  {name} panel {chr(97 + i)}: "
@@ -121,7 +121,7 @@ def _mini_donut(
     labels: list[str],
     center_top: str,
     center_bottom: str,
-    fontsize: float = 6.5,
+    fontsize: float = 7.5,
 ) -> None:
     """Draw a small donut with outside callout labels at a given centre.
 
@@ -138,16 +138,16 @@ def _mini_donut(
         radius=radius,
         startangle=90,
         counterclock=False,
-        wedgeprops=dict(width=radius * 0.42, edgecolor="white", linewidth=1.4),
+        wedgeprops=dict(width=radius * 0.38, edgecolor="white", linewidth=1.4),
     )
     for wedge, size, label in zip(wedges, sizes, labels):
         pct = size / total * 100.0
         ang = np.deg2rad((wedge.theta1 + wedge.theta2) / 2.0)
-        x_end = cx + radius * 1.42 * np.cos(ang)
-        y_end = cy + radius * 1.42 * np.sin(ang)
+        x_end = cx + radius * 1.50 * np.cos(ang)
+        y_end = cy + radius * 1.50 * np.sin(ang)
         ax.plot(
-            [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.24 * np.cos(ang)],
-            [cy + radius * 1.02 * np.sin(ang), cy + radius * 1.24 * np.sin(ang)],
+            [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.26 * np.cos(ang)],
+            [cy + radius * 1.02 * np.sin(ang), cy + radius * 1.26 * np.sin(ang)],
             color="#999999", linewidth=0.7,
         )
         ax.text(
@@ -160,7 +160,7 @@ def _mini_donut(
     )
     ax.text(
         cx, cy - radius * 0.10, center_bottom, ha="center", va="center",
-        fontsize=6.5, color="#666666",
+        fontsize=7.5, color="#666666",
     )
 
 
@@ -209,49 +209,119 @@ def _block_permutation_p(
 
 # ── Corpus statistics figure ────────────────────────────────────────────
 
+def _draw_share_bars(ax: plt.Axes, share_df: pd.DataFrame, categories: list[str]) -> None:
+    """Draw horizontal bars for the dominant-assignment share of dimensions.
+
+    Dimensions are ordered by category and then by descending share, with a
+    small gap between category blocks. Value labels form a right-aligned
+    column so that the panel stays scannable.
+    """
+    blocks = []
+    for cat in categories:
+        block = share_df[share_df["category"] == cat].sort_values("share", ascending=False)
+        blocks.append(block)
+    sub = pd.concat(blocks, ignore_index=True)
+
+    y_positions = []
+    cursor = len(sub)
+    for cat in categories:
+        size = int((sub["category"] == cat).sum())
+        y_positions.extend(cursor - np.arange(size))
+        cursor -= size + 0.6
+    y_positions = np.asarray(y_positions, dtype=float)
+
+    for y, (_, row) in zip(y_positions, sub.iterrows()):
+        ax.barh(
+            y, row["share"], height=0.55,
+            color=CAT_COLORS[row["category"]],
+            edgecolor="white", linewidth=0.4,
+        )
+        label_x = max(row["share"] + 0.012, 0.05)
+        ax.text(
+            label_x, y, f"{row['share'] * 100:.0f}%",
+            va="center", ha="left", fontsize=7.2, color="#333333",
+        )
+    ax.set_yticks(y_positions)
+    display_names = (
+        sub["dimension"]
+        .str.replace("_", " ")
+        .str.replace(r"^tom ", "ToM ", regex=True)
+    )
+    ax.set_yticklabels(display_names, fontsize=6.8)
+    ax.set_xlim(0, 0.95)
+    ax.set_ylim(-0.8, max(y_positions) + 0.6)
+    # Category headers in the gaps between blocks.
+    idx = 0
+    for k, cat in enumerate(categories):
+        n = int((sub["category"] == cat).sum())
+        ys_block = y_positions[idx:idx + n]
+        if k == 0:
+            header_y = ys_block[0] + 0.5
+        else:
+            header_y = (y_positions[idx - 1] + ys_block[0]) / 2.0
+        ax.text(
+            0.90, header_y, cat,
+            ha="right", va="center", fontsize=6.5,
+            fontweight="bold", color=CAT_COLORS[cat],
+        )
+        idx += n
+    ax.xaxis.set_major_formatter(mticker.PercentFormatter(1.0))
+    ax.xaxis.grid(True, alpha=0.15, linewidth=0.5)
+    ax.tick_params(axis="x", labelsize=6.5)
+    ax.set_xlabel("Share of dominant assignments", fontsize=7.5, labelpad=3)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+
 def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
-    """Plot source composition, length distribution, and 31-dimension shares."""
+    """Plot corpus composition, length distribution, and 31-dimension shares.
+
+    Layout: panels a and b on the first row, panel c on the second row as two
+    side-by-side bar panels. The native width is close to the journal text
+    width so that fonts remain readable after scaling.
+    """
     manifest = pd.read_parquet(BENCH_MANIFEST)
     classified = pd.read_parquet(BENCH_CLASSIFIED)
     source_map = {"gutenberg": "Gutenberg", "fanfiction": "Fanfiction", "reddit": "Reddit"}
     source_counts = manifest["source"].map(source_map).value_counts()
 
-    fig, axes = plt.subplots(
-        1, 3, figsize=(11.6, 4.5),
-        gridspec_kw={"width_ratios": [1.30, 1.00, 1.55]},
+    fig = plt.figure(figsize=(5.4, 5.2))
+    grid = fig.add_gridspec(
+        2, 2,
+        height_ratios=[1.0, 1.5],
+        width_ratios=[1.12, 1.0],
+        wspace=0.38, hspace=0.55,
     )
 
     # Panel a: source distribution donut with labels and a category key.
-    ax = axes[0]
+    ax = fig.add_subplot(grid[0, 0])
     order = ["Gutenberg", "Fanfiction", "Reddit"]
     sizes = [source_counts[src] for src in order]
     colors = [SOURCE_COLORS[src] for src in order]
     _mini_donut(
-        ax, (-0.48, 0.0), 0.58, sizes, colors, order,
-        "9,388", "units", fontsize=6.3,
+        ax, (-0.30, 0.12), 0.50, sizes, colors, order,
+        "9,388", "units", fontsize=7.5,
     )
-    # Compact key with the six cognitive categories.
-    key_x = [0.58, 1.12]
-    key_y = [0.55, 0.27, -0.01]
+    # Two-column key with the six cognitive categories below the donut.
+    key_x = [-0.62, 0.12]
+    key_y = [-0.82, -1.00, -1.18]
     for idx, cat in enumerate(CATEGORY_ORDER):
-        col = idx // 3
-        row = idx % 3
-        x0 = key_x[col]
-        y0 = key_y[row]
-        ax.add_patch(Rectangle((x0, y0 - 0.05), 0.10, 0.10,
-                               facecolor=CAT_COLORS[cat], edgecolor="white", linewidth=0.5))
+        x0 = key_x[idx // 3]
+        y0 = key_y[idx % 3]
+        ax.add_patch(Rectangle((x0, y0 - 0.045), 0.09, 0.09,
+                               facecolor=CAT_COLORS[cat], edgecolor="white", linewidth=0.4))
         ax.text(
-            x0 + 0.14, y0, f"{cat} ({len(TAXONOMY[cat])})",
-            va="center", ha="left", fontsize=6.5, color="#333333",
+            x0 + 0.13, y0, f"{cat} ({len(TAXONOMY[cat])})",
+            va="center", ha="left", fontsize=6.8, color="#333333",
         )
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_xlim(-1.55, 1.75)
-    ax.set_ylim(-1.35, 1.35)
+    ax.set_xlim(-1.35, 1.35)
+    ax.set_ylim(-1.50, 1.35)
     ax.set_autoscale_on(False)
     _panel_label(ax, "a")
 
     # Panel b: word-count distribution by source.
-    ax = axes[1]
+    ax = fig.add_subplot(grid[0, 1])
     bins = np.linspace(500, 2000, 41)
     for src in order:
         values = manifest.loc[manifest["source"].map(source_map) == src, "word_count"]
@@ -263,23 +333,30 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     mean_words = float(manifest["word_count"].mean())
     y_top = ax.get_ylim()[1] * 1.16
     ax.set_ylim(0, y_top)
-    ax.axvline(mean_words, color="#333333", linewidth=1.2, linestyle="--")
-    ax.annotate(
-        f"mean = {mean_words:,.0f}",
-        xy=(mean_words, y_top * 0.70),
-        xytext=(mean_words - 170, y_top * 0.96),
+    ax.axvline(mean_words, color="#333333", linewidth=1.2, linestyle="--", zorder=4)
+    ax.text(
+        0.5, 1.03, f"mean = {mean_words:,.0f}",
+        transform=ax.transAxes, ha="center", va="bottom",
         fontsize=7.5, color="#333333",
-        arrowprops=dict(arrowstyle="-", color="#333333", linewidth=0.7),
     )
     ax.set_xlabel("Words per unit")
     ax.set_ylabel("Probability density")
     ax.set_xlim(480, 2020)
+    ax.tick_params(labelsize=6.8)
+    source_legend_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
+    ax.legend(
+        source_legend_handles,
+        [f"{src} ({source_counts[src]:,})" for src in order],
+        loc="upper left", bbox_to_anchor=(0.03, 0.97),
+        frameon=False, fontsize=6.5,
+        handlelength=1.0, handletextpad=0.4,
+    )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     _panel_label(ax, "b")
 
-    # Panel c: dominant-assignment share of all 31 dimensions.
-    ax = axes[2]
+    # Panel c: dominant-assignment share of all 31 dimensions, split into
+    # two side-by-side bar panels so that every row stays readable.
     column_map = {
         "Social": "social_cognition_dominant",
         "ToM": "theory_of_mind_dominant",
@@ -294,53 +371,14 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
         for dim in TAXONOMY[cat]:
             rows.append((cat, dim, float(shares.get(dim, 0.0))))
     share_df = pd.DataFrame(rows, columns=["category", "dimension", "share"])
-    share_df = (
-        share_df.assign(rank=lambda d: d.groupby("category")["share"].rank(ascending=False))
-        .sort_values(["category", "rank"], ascending=[True, True])
-        .reset_index(drop=True)
-    )
-    # Add a small vertical gap between category blocks so the six groups
-    # remain visually separated without extra grid lines.
-    y_positions = []
-    cursor = len(share_df)
-    for _, block in share_df.groupby("category", sort=False):
-        size = len(block)
-        y_positions.extend(cursor - np.arange(size))
-        cursor -= size + 0.55
-    y_positions = np.asarray(y_positions, dtype=float)
-    share_df = share_df.assign(y=y_positions)
-    for y, (_, row) in zip(y_positions, share_df.iterrows()):
-        ax.barh(
-            y, row["share"], height=0.58,
-            color=CAT_COLORS[row["category"]],
-            edgecolor="white", linewidth=0.4,
-        )
-        ax.text(
-            0.81, y, f"{row['share'] * 100:.0f}%",
-            va="center", ha="right", fontsize=7.0, color="#333333",
-        )
-    ax.set_yticks(y_positions)
-    ax.set_yticklabels(share_df["dimension"], fontsize=7.2)
-    ax.set_xlim(0, 1.05)
-    ax.set_ylim(-1.0, max(y_positions) + 0.8)
-    ax.xaxis.set_major_formatter(mticker.PercentFormatter(1.0))
-    ax.xaxis.grid(True, alpha=0.15, linewidth=0.5)
-    ax.set_xlabel("Share of dominant assignments", labelpad=5)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    _panel_label(ax, "c")
 
-    # Shared bottom legends keep all three panels on the same baseline.
-    source_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
-    source_labels = [f"{src} ({source_counts[src]:,})" for src in order]
-    fig.legend(
-        source_handles, source_labels,
-        loc="lower center", bbox_to_anchor=(0.5, -0.04),
-        ncol=3, frameon=False, fontsize=6.5,
-        handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
-    )
+    ax_c1 = fig.add_subplot(grid[1, 0])
+    ax_c2 = fig.add_subplot(grid[1, 1])
+    _draw_share_bars(ax_c1, share_df, ["Social", "ToM", "Emotion"])
+    _draw_share_bars(ax_c2, share_df, ["Moral", "Narrative", "Epistemic"])
+    _panel_label(ax_c1, "c")
 
-    fig.tight_layout(w_pad=1.0)
+    fig.subplots_adjust(left=0.10, right=0.97, top=0.94, bottom=0.08)
     _report_axes(fig, "corpus")
     out_path = FIG_DIR / output_name
     fig.savefig(out_path)
@@ -488,13 +526,13 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
             fontweight = "bold" if i == j else "normal"
             ax.text(
                 j, i, f"{value:.2f}", ha="center", va="center",
-                fontsize=8, color=color, fontweight=fontweight,
+                fontsize=7, color=color, fontweight=fontweight,
             )
 
     ax.set_xticks(range(len(CATEGORY_ORDER)))
     ax.set_yticks(range(len(CATEGORY_ORDER)))
-    ax.set_xticklabels(CATEGORY_ORDER, rotation=25, ha="right", fontsize=7.5)
-    ax.set_yticklabels(CATEGORY_ORDER, fontsize=7.5)
+    ax.set_xticklabels(CATEGORY_ORDER, rotation=45, ha="right", fontsize=6.5)
+    ax.set_yticklabels(CATEGORY_ORDER, fontsize=6.5)
     ax.tick_params(axis="x", pad=5)
     ax.tick_params(axis="y", pad=6)
     for tick, cat in zip(ax.get_xticklabels(), CATEGORY_ORDER):
@@ -538,7 +576,7 @@ def plot_annotation_validation(output_name: str = "fig_2_annotation_validation.p
     """Plot the three-panel annotation validation composite figure."""
     data = _load_validation_data()
     fig, axes = plt.subplots(
-        1, 3, figsize=(11.2, 4.7),
+        1, 3, figsize=(5.6, 2.7),
         gridspec_kw={"width_ratios": [1.05, 0.90, 1.10]},
     )
 
@@ -559,7 +597,7 @@ def plot_annotation_validation(output_name: str = "fig_2_annotation_validation.p
         narrative_handles,
         [f"Narrative {i + 1}" for i in range(8)],
         loc="lower center", bbox_to_anchor=(0.5, -0.03),
-        ncol=8, frameon=False, fontsize=6.3,
+        ncol=4, frameon=False, fontsize=6,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
     )
 
