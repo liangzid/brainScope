@@ -145,11 +145,11 @@ def _mini_donut(
         pct = size / total * 100.0
         ang = np.deg2rad((wedge.theta1 + wedge.theta2) / 2.0)
         label_fontsize = fontsize * (0.85 if pct < 5.0 else 1.0)
-        label_radius = 1.38 if pct < 5.0 else 1.30
+        label_radius = 1.52 if pct < 5.0 else 1.42
         x_end = cx + radius * label_radius * np.cos(ang)
         y_end = cy + radius * label_radius * np.sin(ang)
         ax.plot(
-            [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.14 * np.cos(ang)],
+            [cx + radius * 1.02 * np.cos(ang), cx + radius * 1.18 * np.cos(ang)],
             [cy + radius * 1.02 * np.sin(ang), cy + radius * 1.14 * np.sin(ang)],
             color="#999999", linewidth=0.7,
         )
@@ -221,6 +221,7 @@ def _draw_share_bars(
     ax: plt.Axes,
     share_df: pd.DataFrame,
     categories: list[str],
+    pad_rows: int = 0,
 ) -> None:
     """Draw horizontal bars for the dominant-assignment share of dimensions.
 
@@ -243,7 +244,7 @@ def _draw_share_bars(
 
     for y, (_, row) in zip(y_positions, sub.iterrows()):
         ax.barh(
-            y, row["share"], height=0.55,
+            y, row["share"], height=0.48,
             color=CAT_COLORS[row["category"]],
             edgecolor="white", linewidth=0.4,
         )
@@ -251,15 +252,15 @@ def _draw_share_bars(
         ax.text(
             label_x, y, f"{row['share'] * 100:.0f}%",
             va="center", ha="left",
-            fontsize=7.7, color="#333333",
+            fontsize=7.2, color="#333333",
             fontweight="bold",
         )
     ax.set_yticks(y_positions)
     display_names = sub["dimension"].str.replace("_", " ").str.title()
     display_names = display_names.str.replace(r"^Tom ", "ToM ", regex=True)
-    ax.set_yticklabels(display_names, fontsize=7.3)
+    ax.set_yticklabels(display_names, fontsize=6.5)
     ax.set_xlim(0, 1.00)
-    ax.set_ylim(-0.8, max(y_positions) + 0.6)
+    ax.set_ylim(-0.8 - pad_rows, max(y_positions) + 0.6)
     ax.xaxis.set_major_formatter(mticker.PercentFormatter(1.0))
     ax.xaxis.grid(True, alpha=0.15, linewidth=0.5)
     ax.tick_params(axis="x", labelsize=7.0)
@@ -279,16 +280,13 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     source_map = {"gutenberg": "Gutenberg", "fanfiction": "Fanfiction", "reddit": "Reddit"}
     source_counts = manifest["source"].map(source_map).value_counts()
 
-    fig = plt.figure(figsize=(5.4, 5.6))
-    grid = fig.add_gridspec(
-        2, 2,
-        height_ratios=[1.15, 1.35],
-        width_ratios=[1.12, 1.0],
-        wspace=0.25, hspace=0.35,
-    )
+    fig = plt.figure(figsize=(5.4, 6.0))
+    outer = fig.add_gridspec(2, 1, height_ratios=[0.95, 1.60], hspace=0.35)
+    top = outer[0].subgridspec(1, 2, width_ratios=[1.12, 1.0], wspace=0.25)
+    bottom = outer[1].subgridspec(1, 2, width_ratios=[1.0, 1.0], wspace=1.75)
 
     # Panel a: large source distribution donut with direct labels.
-    ax = fig.add_subplot(grid[0, 0])
+    ax = fig.add_subplot(top[0, 0])
     order = ["Gutenberg", "Fanfiction", "Reddit"]
     sizes = [source_counts[src] for src in order]
     colors = [SOURCE_COLORS[src] for src in order]
@@ -303,7 +301,7 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     _panel_label(ax, "a")
 
     # Panel b: word-count distribution by source.
-    ax = fig.add_subplot(grid[0, 1])
+    ax = fig.add_subplot(top[0, 1])
     bins = np.linspace(500, 2000, 41)
     for src in order:
         values = manifest.loc[manifest["source"].map(source_map) == src, "word_count"]
@@ -313,11 +311,11 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
             edgecolor="white", linewidth=0.4,
         )
     mean_words = float(manifest["word_count"].mean())
-    y_top = ax.get_ylim()[1] * 1.20
+    y_top = ax.get_ylim()[1] * 1.24
     ax.set_ylim(0, y_top)
     ax.axvline(mean_words, color="#333333", linewidth=1.2, linestyle="--", zorder=4)
     ax.text(
-        0.5, 1.02, f"mean = {mean_words:,.0f}",
+        0.5, 1.01, f"mean = {mean_words:,.0f}",
         transform=ax.transAxes, ha="center", va="bottom",
         fontsize=7.5, color="#222222", fontweight="bold",
     )
@@ -327,6 +325,13 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
     ax.set_xticks([500, 1000, 1500, 2000])
     ax.tick_params(labelsize=6.0)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"{x:.3f}"))
+    source_legend_handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[src]) for src in order]
+    ax.legend(
+        source_legend_handles, order,
+        loc="upper left", bbox_to_anchor=(0.02, 0.98),
+        frameon=False, fontsize=5.5,
+        handlelength=1.0, handletextpad=0.4,
+    )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     _panel_label(ax, "b")
@@ -348,12 +353,18 @@ def plot_corpus_stats(output_name: str = "fig_2a_corpus_stats.pdf") -> None:
             rows.append((cat, dim, float(shares.get(dim, 0.0))))
     share_df = pd.DataFrame(rows, columns=["category", "dimension", "share"])
 
-    ax_c1 = fig.add_subplot(grid[1, 0])
-    ax_c2 = fig.add_subplot(grid[1, 1])
+    ax_c1 = fig.add_subplot(bottom[0, 0])
+    ax_c2 = fig.add_subplot(bottom[0, 1])
     _draw_share_bars(ax_c1, share_df, ["Social", "ToM", "Emotion"])
-    _draw_share_bars(ax_c2, share_df, ["Moral", "Narrative", "Epistemic"])
-    ax_c1.set_title("Social, ToM and Emotion", fontsize=7.5, fontweight="bold", pad=6)
-    ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7.5, fontweight="bold", pad=6)
+    _draw_share_bars(ax_c2, share_df, ["Moral", "Narrative", "Epistemic"], pad_rows=1)
+    # Move the y axis and y labels of the left bar chart to its right side,
+    # so the two sub-panels face each other symmetrically.
+    ax_c1.yaxis.tick_right()
+    ax_c1.yaxis.set_label_position("right")
+    ax_c1.spines["left"].set_visible(False)
+    ax_c1.spines["right"].set_visible(False)
+    ax_c1.set_title("Social, ToM and Emotion", fontsize=7.5, fontweight="bold", pad=8)
+    ax_c2.set_title("Moral, Narrative and Epistemic", fontsize=7.5, fontweight="bold", pad=8)
     _panel_label(ax_c1, "c")
     fig.text(0.5, 0.130, "Share of dominant assignments", ha="center", fontsize=6.8)
 
@@ -429,7 +440,7 @@ def _plot_scatter_panel(
     raw_r = row["raw_r"].values[0]
     n = int(row["n"].values[0])
 
-    ax.set_xlabel("LLM social presence", labelpad=34)
+    ax.set_xlabel("LLM social presence", labelpad=8)
     ax.set_ylabel("Human social rating")
     ax.set_xlim(-3, 103)
     ax.set_ylim(-3, 103)
@@ -438,7 +449,7 @@ def _plot_scatter_panel(
     ax.grid(alpha=0.25, linewidth=0.5)
     ax.set_title("LLM versus human social ratings", fontsize=9.5, pad=5)
     ax.text(
-        0.5, -0.16,
+        0.5, -0.33,
         f"partial $r$ = {partial_r:+.3f}, raw $r$ = {raw_r:+.3f}, $n$ = {n}",
         transform=ax.transAxes, ha="center", va="top",
         fontsize=8, color="#555555",
@@ -465,14 +476,14 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
             elinewidth=1.6, markeredgewidth=0.7, markeredgecolor="white", zorder=3,
         )
         ax.text(
-            1.02, y_positions[i], f"{r_val:+.3f}",
-            va="center", fontsize=8, color="#444444",
-            transform=ax.get_yaxis_transform(),
+            1.50, y_positions[i], f"{r_val:+.3f}",
+            va="center", fontsize=7.0, color="#444444",
+            transform=ax.transData,
         )
 
     meta_r = sub["meta_r"].iloc[0]
     meta_p = sub["meta_p"].iloc[0]
-    diamond_hw = 0.28
+    diamond_hw = 0.22
     diamond = Polygon(
         [
             (meta_r, 0),
@@ -489,14 +500,14 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
     ax.set_yticks(y_positions)
     ax.set_yticklabels([f"Narrative {int(n)}" for n in narratives], fontsize=8)
     ax.set_xticks([-0.5, 0.0, 0.5, 1.0])
-    ax.tick_params(axis="x", labelsize=7.5)
-    ax.set_xlabel("Pearson $r$", labelpad=34)
-    ax.set_xlim(-0.85, 1.45)
+    ax.tick_params(axis="x", labelsize=7.2)
+    ax.set_xlabel("Pearson $r$", labelpad=8)
+    ax.set_xlim(-0.85, 1.30)
     ax.set_ylim(-0.8, len(narratives) + 0.55)
     p_str = "$p$ < 0.001" if meta_p < 0.001 else f"$p$ = {meta_p:.4f}"
     ax.set_title("Per-narrative agreement", fontsize=9.5, pad=5)
     ax.text(
-        0.5, -0.16,
+        0.5, -0.33,
         f"meta $r$ = {meta_r:+.3f}, {p_str}",
         transform=ax.transAxes, ha="center", va="top",
         fontsize=8, color="#555555",
@@ -526,8 +537,8 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
     ax.set_yticks(range(len(CATEGORY_ORDER)))
     ax.set_xticklabels(CATEGORY_ORDER, rotation=45, ha="right", fontsize=7.2)
     ax.set_yticklabels(CATEGORY_ORDER, fontsize=8)
-    ax.tick_params(axis="x", pad=4)
-    ax.tick_params(axis="y", pad=3)
+    ax.tick_params(axis="x", pad=8)
+    ax.tick_params(axis="y", pad=6)
     for tick, cat in zip(ax.get_xticklabels(), CATEGORY_ORDER):
         tick.set_color(CAT_COLORS[cat])
     for tick, cat in zip(ax.get_yticklabels(), CATEGORY_ORDER):
@@ -545,7 +556,7 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
 
     ax.set_title("Convergent and discriminant validity", fontsize=9.5, pad=5)
     ax.text(
-        0.5, -0.30,
+        0.5, -0.38,
         f"within = {within:.2f}, between = {between:.2f}, $p$ = {p_value:.3f}",
         transform=ax.transAxes, ha="center", va="top",
         fontsize=8, color="#555555",
@@ -555,7 +566,7 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
         f"permutation p = {p_value:.4f}"
     )
 
-    cbar = plt.colorbar(im, ax=ax, fraction=0.045, pad=0.07)
+    cbar = plt.colorbar(im, ax=ax, fraction=0.04, pad=0.06)
     cbar.set_label("Mean |Pearson r|", fontsize=9, labelpad=4)
     cbar.ax.tick_params(labelsize=7)
 
@@ -569,7 +580,7 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     """Assemble the three-panel annotation validation figure."""
     fig, axes = plt.subplots(
         1, 3, figsize=(7.2, 3.4),
-        gridspec_kw={"width_ratios": [0.90, 0.80, 2.30]},
+        gridspec_kw={"width_ratios": [0.85, 1.00, 2.10]},
     )
 
     _plot_scatter_panel(axes[0], data["scatter"], data["correlations"])
@@ -588,12 +599,12 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     fig.legend(
         narrative_handles,
         [f"Narrative {i + 1}" for i in range(8)],
-        loc="lower center", bbox_to_anchor=(0.5, -0.09),
-        ncol=4, frameon=False, fontsize=8,
-        handlelength=1.0, handletextpad=0.4, columnspacing=1.0,
+        loc="lower center", bbox_to_anchor=(0.5, -0.11),
+        ncol=8, frameon=False, fontsize=8,
+        handlelength=1.0, handletextpad=0.3, columnspacing=0.8,
     )
 
-    fig.subplots_adjust(left=0.070, right=0.935, top=0.89, bottom=0.30, wspace=0.50)
+    fig.subplots_adjust(left=0.070, right=0.935, top=0.89, bottom=0.30, wspace=0.66)
     return fig
 
 
