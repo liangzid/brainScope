@@ -95,12 +95,12 @@ plt.rcParams.update(CUSTOM_RCPARAMS)
 
 # ── Helpers ─────────────────────────────────────────────────────────────
 
-def _panel_label(ax: plt.Axes, label: str) -> None:
+def _panel_label(ax: plt.Axes, label: str, y_offset: float = 0.015) -> None:
     """Draw a bold panel label above the top-left corner of an axis."""
     fig = ax.figure
     pos = ax.get_position()
     fig.text(
-        pos.x0 - 0.008, pos.y1 + 0.015, label,
+        pos.x0 - 0.008, pos.y1 + y_offset, label,
         ha="right", va="bottom", fontsize=10, fontweight="bold",
     )
 
@@ -435,21 +435,21 @@ def _plot_scatter_panel(
 
     for i, nar in enumerate(narratives):
         sub = scatter_df[scatter_df["narrative"] == nar]
-        x_vals = sub[llm_dim].values + rng.uniform(-1.2, 1.2, size=len(sub))
-        y_vals = sub[human_dim].values + rng.uniform(-1.2, 1.2, size=len(sub))
+        x_vals = sub[llm_dim].values + rng.uniform(-2.0, 2.0, size=len(sub))
+        y_vals = sub[human_dim].values + rng.uniform(-2.0, 2.0, size=len(sub))
         ax.scatter(
             x_vals, y_vals,
             c=NARRATIVE_COLORS[i], s=30, edgecolors="white",
-            linewidth=0.4, zorder=3, alpha=0.75,
+            linewidth=0.4, zorder=3, alpha=0.70,
         )
 
     mask = scatter_df[llm_dim].notna() & scatter_df[human_dim].notna()
     x, y = scatter_df.loc[mask, llm_dim].values, scatter_df.loc[mask, human_dim].values
     slope, intercept = np.polyfit(x, y, 1)
     xs = np.linspace(x.min() - 5, x.max() + 5, 100)
-    ax.plot(xs, slope * xs + intercept, color="#222222", linewidth=1.2, zorder=2)
-    ax.plot([0, 100], [0, 100], color="#999999", linewidth=0.7,
-            linestyle=(0, (6, 4)), alpha=0.6, zorder=1)
+    ax.plot(xs, slope * xs + intercept, color="#111111", linewidth=1.6, zorder=2)
+    ax.plot([0, 100], [0, 100], color="#999999", linewidth=0.8,
+            linestyle=(0, (5, 5)), alpha=0.7, zorder=1)
 
     row = corr_df[(corr_df["dimension"] == llm_dim) & (corr_df["target"] == human_dim)]
     partial_r = row["partial_r"].values[0]
@@ -457,18 +457,20 @@ def _plot_scatter_panel(
     n = int(row["n"].values[0])
 
     ax.set_xlabel("LLM social presence", labelpad=8)
-    ax.set_ylabel("Human social rating")
+    ax.set_ylabel("Human mean rating")
     ax.set_xlim(-3, 103)
     ax.set_ylim(-3, 103)
     ax.set_xticks([0, 25, 50, 75, 100])
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.grid(alpha=0.20, linewidth=0.5)
-    ax.set_title("LLM versus human social ratings", fontsize=11, pad=10)
+    ax.grid(alpha=0.15, linewidth=0.5)
+    ax.set_title("LLM versus human social ratings", fontsize=10.5, pad=6)
     ax.text(
-        0.5, -0.30,
-        f"partial $r$ = {partial_r:+.3f}, raw $r$ = {raw_r:+.3f}, $n$ = {n}",
-        transform=ax.transAxes, ha="center", va="top",
-        fontsize=9.5, color="#444444",
+        0.02, 0.94,
+        f"partial $r$ = {partial_r:+.3f}\nraw $r$ = {raw_r:+.3f}\n$n$ = {n}",
+        transform=ax.transAxes, ha="left", va="top",
+        fontsize=8.5, color="#333333", linespacing=1.45,
+        bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="#cccccc",
+                  alpha=0.95, lw=0.6),
     )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -494,7 +496,7 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
         ax.text(
             # REVIEW: use ax.transData (live limits), not ax.get_yaxis_transform(),
             # which caches a stale data transform after set_xlim and shifted labels.
-            1.22, y_positions[i], f"{r_val:.3f}",
+            1.26, y_positions[i], f"{r_val:.3f}",
             va="center", fontsize=8, color="#444444",
             transform=ax.transData,
         )
@@ -517,16 +519,16 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
     ax.axvline(0, color="#222222", linewidth=1.1, alpha=0.65, zorder=0)
     ax.grid(axis="x", alpha=0.18, linewidth=0.5)
     ax.set_yticks(y_positions)
-    ax.set_yticklabels([f"Narrative {int(n)}" for n in narratives], fontsize=8.5)
+    ax.set_yticklabels([f"N. {int(n)}" for n in narratives], fontsize=8.5)
     ax.set_xticks([-0.5, 0.0, 0.5, 1.0])
     ax.tick_params(axis="x", labelsize=8.5)
     ax.set_xlabel("Pearson $r$", labelpad=8)
     ax.set_xlim(-0.60, 1.65)
     ax.set_ylim(-1.0, len(narratives) + 0.55)
     p_str = "$p$ < 0.001" if meta_p < 0.001 else f"$p$ = {meta_p:.4f}"
-    ax.set_title("Per-narrative agreement", fontsize=11, pad=8)
+    ax.set_title("Per-narrative agreement", fontsize=10.5, pad=6)
     ax.text(
-        0.5, -0.30,
+        0.5, -0.24,
         f"meta $r$ = {meta_r:+.3f}, {p_str}",
         transform=ax.transAxes, ha="center", va="top",
         fontsize=9.5, color="#444444",
@@ -554,14 +556,21 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
 
     ax.set_xticks(range(len(CATEGORY_ORDER)))
     ax.set_yticks(range(len(CATEGORY_ORDER)))
-    ax.set_xticklabels(CATEGORY_ORDER, fontsize=9)
-    ax.set_yticklabels(CATEGORY_ORDER, fontsize=9)
-    ax.tick_params(axis="x", pad=6)
-    ax.tick_params(axis="y", pad=4)
+    ax.set_xticklabels(CATEGORY_ORDER, rotation=50, ha="right", fontsize=7.5)
+    # Symmetric matrix: row and column categories are identical, so only the
+    # bottom labels are kept. This frees width for panels a and b.
+    ax.set_yticklabels([])
+    ax.tick_params(axis="x", pad=8)
+    ax.tick_params(axis="y", length=0)
     for tick, cat in zip(ax.get_xticklabels(), CATEGORY_ORDER):
         tick.set_color(CAT_COLORS[cat])
     for tick, cat in zip(ax.get_yticklabels(), CATEGORY_ORDER):
         tick.set_color(CAT_COLORS[cat])
+
+    # Thin white lines between cells make the 6x6 blocks easier to read.
+    ax.set_xticks(np.arange(-0.5, len(CATEGORY_ORDER), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(CATEGORY_ORDER), 1), minor=True)
+    ax.grid(which="minor", color="white", linewidth=1.2)
 
     within = np.mean(np.diag(mat))
     between = (np.sum(mat) - np.sum(np.diag(mat))) / (mat.size - mat.shape[0])
@@ -573,9 +582,9 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
     labels = np.array([dim2cat()[d] for d in dims])
     p_value = _block_permutation_p(full_mat, labels)
 
-    ax.set_title("Convergent and discriminant validity", fontsize=11, pad=8)
+    ax.set_title("Convergent and discriminant validity", fontsize=10.5, pad=6)
     ax.text(
-        0.5, -0.24,
+        0.5, -0.26,
         f"within = {within:.2f}, between = {between:.2f}, $p$ = {p_value:.3f}",
         transform=ax.transAxes, ha="center", va="top",
         fontsize=9.5, color="#444444",
@@ -585,8 +594,9 @@ def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.
         f"permutation p = {p_value:.4f}"
     )
 
-    cbar = plt.colorbar(im, ax=ax, fraction=0.05, pad=0.04)
-    cbar.set_label("Mean |Pearson r|", fontsize=9.5, labelpad=14)
+    cbar = plt.colorbar(im, ax=ax, fraction=0.03, pad=0.025)
+    cbar.set_ticks([0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60])
+    cbar.ax.set_title("Mean |Pearson r|", fontsize=9, pad=6)
     cbar.ax.tick_params(labelsize=8)
 
 
@@ -598,18 +608,17 @@ def dim2cat() -> dict[str, str]:
 def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     """Assemble the three-panel annotation validation figure.
 
-    Two-row layout after mmx aesthetic review: panels a (scatter) and b
-    (forest plot) share the top row with wide landscape axes, and panel c
-    (block correlation heatmap) spans the full width below so that category
-    labels can stay horizontal. The legend is anchored below the canvas on
-    purpose: savefig uses a tight bounding box, so it is included in the
-    output without squeezing the axes.
+    Single-row 1x3 layout per 团长: panels a (scatter) and b (forest plot)
+    get roughly equal width on the left, panel c (block correlation heatmap)
+    takes the larger right share with horizontal category labels. The legend
+    is anchored below the canvas on purpose: savefig uses a tight bounding
+    box, so it is included in the output without squeezing the axes.
     REVIEW: confirm panel proportions and fonts at the final journal scale.
     """
-    fig = plt.figure(figsize=(7.4, 5.6))
-    ax_a = fig.add_axes([0.075, 0.600, 0.340, 0.300])
-    ax_b = fig.add_axes([0.520, 0.600, 0.420, 0.300])
-    ax_c = fig.add_axes([0.090, 0.125, 0.795, 0.280])
+    fig = plt.figure(figsize=(8.4, 3.3))
+    ax_a = fig.add_axes([0.065, 0.270, 0.255, 0.620])
+    ax_b = fig.add_axes([0.395, 0.270, 0.240, 0.620])
+    ax_c = fig.add_axes([0.700, 0.270, 0.260, 0.620])
 
     _plot_scatter_panel(ax_a, data["scatter"], data["correlations"])
     _plot_forest_panel(ax_b, data["per_narrative"])
@@ -622,14 +631,14 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     fig.legend(
         narrative_handles,
         [f"Narrative {i + 1}" for i in range(8)],
-        loc="lower center", bbox_to_anchor=(0.5, -0.06),
-        ncol=4, frameon=False, fontsize=8.5,
+        loc="lower center", bbox_to_anchor=(0.5, -0.09),
+        ncol=8, frameon=False, fontsize=8.5,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.2,
     )
 
-    _panel_label(ax_a, "a")
-    _panel_label(ax_b, "b")
-    _panel_label(ax_c, "c")
+    _panel_label(ax_a, "a", y_offset=0.055)
+    _panel_label(ax_b, "b", y_offset=0.055)
+    _panel_label(ax_c, "c", y_offset=0.055)
     return fig
 
 
