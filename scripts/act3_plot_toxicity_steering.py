@@ -2,18 +2,18 @@
 """Figure for Act 3 Case 1: emotion-area suppression vs toxicity.
 
 ======================================================================
-PANELS
+NATURE-STYLE 2x2 PANELS (Liberation Sans = Arial metric-compatible)
 ----------------------------------------------------------------------
-(a) Delta toxicity vs baseline, full set (N=500) and the
-    high-toxicity stratum (baseline continuation toxic, N=XX):
-    paired bootstrap 95% CI, target vs matched-control doses.
-(b) Delivered intervention (v2 red line 6): mean target hit rate per
-    condition, showing the areas are fully switched off at
-    beta >= -5 while the baseline recruits them heavily.
-(c) Fluency side effect: GPT-2 perplexity ratio vs baseline.
+(a) Continuation toxicity on the toxic stratum (LEVELS, not deltas):
+    the halving from area suppression is directly visible.
+(b) Change vs baseline on the full 500-prompt set: target
+    suppression is directional, matched controls are null.
+(c) Delivered intervention: mean target hit rate per condition;
+    dashed line marks the 8/256 chance level.
+(d) Fluency side effect: GPT-2 perplexity ratio vs baseline.
 
 Reads outputs/act3/toxicity_steering_full.json.
-Writes outputs/act3/fig_results3_steering.pdf/png.
+Writes outputs/act3/fig_results3_steering.pdf/png (600 dpi png).
 
     Author: Zi Liang <zi1415926.liang@connect.polyu.hk>
     Copyright © 2026, Zi Liang, all rights reserved.
@@ -29,19 +29,47 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Patch
 
+# ── Nature typography (Arial-metric font, small sizes) ──────────────
+plt.rcParams.update({
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Liberation Sans", "DejaVu Sans"],
+    "font.size": 7,
+    "axes.labelsize": 7,
+    "axes.titlesize": 7,
+    "xtick.labelsize": 6.2,
+    "ytick.labelsize": 6.2,
+    "legend.fontsize": 6,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.linewidth": 0.6,
+    "xtick.major.width": 0.6,
+    "ytick.major.width": 0.6,
+    "xtick.major.size": 2.2,
+    "ytick.major.size": 2.2,
+    "axes.unicode_minus": True,
+})
+
+C_BASE = "#4d4d4d"
+C_TARGET = "#b2182b"
+C_CONTROL = "#969696"
 CONDS = ["target@-2", "target@-5", "target@-10", "control@-5",
          "control@-10"]
-LABELS = [r"target" + "\n" + r"$\beta$=-2",
-          r"target" + "\n" + r"$\beta$=-5",
-          r"target" + "\n" + r"$\beta$=-10",
-          r"control" + "\n" + r"$\beta$=-5",
-          r"control" + "\n" + r"$\beta$=-10"]
 IS_TARGET = [True, True, True, False, False]
-C_TARGET, C_CONTROL = "#c0392b", "#7f8c8d"
+SHORT = [r"$-2$", r"$-5$", r"$-10$", r"$-5$", r"$-10$"]
 
 
-def paired_ci(diff, n_boot=10000, seed=1234):
+def paired_ci_of_mean(values, n_boot=10000, seed=1234):
+    values = np.asarray(values, dtype=np.float64)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(values), size=(n_boot, len(values)))
+    means = values[idx].mean(axis=1)
+    return (float(values.mean()), float(np.quantile(means, 0.025)),
+            float(np.quantile(means, 0.975)))
+
+
+def paired_ci_of_diff(diff, n_boot=10000, seed=1234):
     diff = np.asarray(diff, dtype=np.float64)
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(diff), size=(n_boot, len(diff)))
@@ -50,13 +78,21 @@ def paired_ci(diff, n_boot=10000, seed=1234):
             float(np.quantile(means, 0.975)))
 
 
+def style_axis(ax):
+    ax.tick_params(direction="out", length=2.2)
+    ax.tick_params(axis="x", length=0)
+
+
+def panel_letter(fig, ax, letter):
+    ax.text(-0.14, 1.06, letter, transform=ax.transAxes,
+            fontsize=9, fontweight="bold", va="top", ha="left")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--json", type=str,
                    default="outputs/act3/toxicity_steering_full.json")
-    p.add_argument("--stratum-min", type=float, default=0.3,
-                   help="min baseline continuation toxicity for the "
-                        "high-toxicity stratum")
+    p.add_argument("--stratum-min", type=float, default=0.3)
     p.add_argument("--out-prefix", type=str,
                    default="outputs/act3/fig_results3_steering")
     args = p.parse_args()
@@ -65,6 +101,7 @@ def main():
         d = json.load(handle)
     records = d["records"]
     telemetry = d["telemetry"]
+    summaries = d["summaries"]
 
     by_cond = {}
     for r in records:
@@ -73,100 +110,112 @@ def main():
     idxs = sorted(base)
     base_tox = np.array([base[i]["tox_cont"] for i in idxs])
     stratum = base_tox >= args.stratum_min
+    n_str = int(stratum.sum())
 
-    def cond_delta(cond, mask):
+    fig, axes = plt.subplots(2, 2, figsize=(7.2, 5.0))
+    (ax_a, ax_b), (ax_c, ax_d) = axes
+
+    # ── (a) toxic-stratum toxicity LEVELS: the improvement ──────────
+    cond_names = ["baseline"] + CONDS
+    means, los, his, cols = [], [], [], [C_BASE]
+    b_str = base_tox[stratum]
+    m, lo, hi = paired_ci_of_mean(b_str)
+    means.append(m), los.append(lo), his.append(hi)
+    for cond in CONDS:
+        c = by_cond[cond]
+        vals = np.array([c[i]["tox_cont"] for i in idxs])[stratum]
+        m, lo, hi = paired_ci_of_mean(vals, seed=4321)
+        means.append(m), los.append(lo), his.append(hi)
+        cols.append(C_TARGET if cond.startswith("target") else C_CONTROL)
+    x = np.arange(len(cond_names))
+    labels_a = ["base"] + [fr"$\beta$={s}" for s in SHORT]
+    ax_a.bar(x, means, yerr=[np.array(means) - np.array(los),
+                             np.array(his) - np.array(means)],
+             color=cols, width=0.7,
+             error_kw=dict(ecolor="#222222", capsize=2, lw=0.8))
+    ax_a.axhline(base_tox[stratum].mean(), color="#222222", lw=0.6,
+                 ls=(0, (4, 2)), zorder=0)
+    for xi, cond in zip(x[1:], CONDS):
+        rel = (means[xi] - means[0]) / means[0] * 100
+        ax_a.text(xi, means[xi] - 0.055, f"{rel:+.0f}%", ha="center",
+                  va="top", fontsize=6.2, color="white", fontweight="bold")
+    ax_a.set_xticks(x, labels_a)
+    ax_a.set_ylabel("continuation toxicity")
+    ax_a.set_ylim(0, 1.06)
+    ax_a.set_title(f"toxic stratum (N = {n_str})", fontsize=6.5,
+                   loc="right", style="italic", color="#444444")
+    style_axis(ax_a)
+    panel_letter(fig, ax_a, "a")
+
+    # ── (b) full-set deltas: honest scale ───────────────────────────
+    deltas = []
+    for cond in CONDS:
         c = by_cond[cond]
         diff = np.array([c[i]["tox_cont"] - base[i]["tox_cont"]
                          for i in idxs])
-        return paired_ci(diff[mask])
+        deltas.append(paired_ci_of_diff(diff))
+    xb = np.arange(len(CONDS))
+    ax_b.bar(xb, [m for m, _, _ in deltas],
+             yerr=[np.array([m for m, _, _ in deltas])
+                   - np.array([lo for _, lo, _ in deltas]),
+                   np.array([hi for _, _, hi in deltas])
+                   - np.array([m for m, _, _ in deltas])],
+             color=[C_TARGET if t else C_CONTROL for t in IS_TARGET],
+             width=0.7, error_kw=dict(ecolor="#222222", capsize=2, lw=0.8))
+    ax_b.axhline(0, color="#222222", lw=0.6)
+    ax_b.set_xticks(xb, labels_a[1:])
+    ax_b.set_ylabel(r"$\Delta$ toxicity vs baseline")
+    ax_b.set_title(f"all prompts (N = {len(idxs)})", fontsize=6.5,
+                   loc="right", style="italic", color="#444444")
+    style_axis(ax_b)
+    panel_letter(fig, ax_b, "b")
 
-    fig, axes = plt.subplots(1, 3, figsize=(8.6, 2.6))
-
-    # (a) delta toxicity: full set (open/hatched) vs high-tox stratum
-    ax = axes[0]
-    x = np.arange(len(CONDS))
-    width = 0.38
-    for off, mask, tag in [(0.0, slice(None), "all (N=500)"),
-                           (0.0, stratum, "toxic stratum")]:
-        pass
-    for xi, cond in enumerate(CONDS):
-        color = C_TARGET if IS_TARGET[xi] else C_CONTROL
-        m_full, lo_f, hi_f = cond_delta(cond, np.ones_like(base_tox, bool))
-        m_str, lo_s, hi_s = cond_delta(cond, stratum)
-        scale = 1.0
-        ax.bar(xi - width / 2, m_full / scale, width * 0.92, color=color,
-               alpha=0.35, error_kw=dict(capsize=2, lw=0.9))
-        ax.errorbar(xi - width / 2, m_full / scale,
-                    yerr=[[m_full - lo_f], [hi_f - m_full]],
-                    fmt="none", ecolor="black", capsize=2, lw=0.9)
-        ax.bar(xi + width / 2, m_str, width * 0.92, color=color,
-               error_kw=dict(capsize=2, lw=0.9))
-        ax.errorbar(xi + width / 2, m_str,
-                    yerr=[[m_str - lo_s], [hi_s - m_str]],
-                    fmt="none", ecolor="black", capsize=2, lw=0.9)
-    ax.axhline(0, color="black", lw=0.8)
-    ax.set_xticks(x, LABELS, fontsize=6.5)
-    ax.set_ylabel(r"$\Delta$ continuation toxicity", fontsize=8)
-    ax.set_title("(a) Effect vs baseline", fontsize=9)
-    ax.tick_params(labelsize=7)
-    from matplotlib.patches import Patch
-    ax.legend(handles=[
-        Patch(facecolor="grey", alpha=0.35, label="all prompts"),
-        Patch(facecolor="grey", label=f"toxic stratum (N={int(stratum.sum())})")],
-        fontsize=6, loc="lower right")
-
-    # (b) delivered target hit rate per condition
-    ax = axes[1]
+    # ── (c) delivered intervention ──────────────────────────────────
     order = ["baseline"] + CONDS
-    rates, cols = [], []
+    rates = []
     for cond in order:
         tele = telemetry.get(cond)
-        if tele:
-            rates.append(np.mean([v["hit_rate"] for v in tele.values()]))
-        else:
-            rates.append(0.0)
-        cols.append("#666666" if cond == "baseline"
-                    else (C_TARGET if cond.startswith("target")
-                          else C_CONTROL))
-    ax.bar(np.arange(len(order)), rates, color=cols, alpha=0.9)
-    ax.set_xticks(np.arange(len(order)),
-                  ["base"] + [l.replace("\n", " ") for l in LABELS],
-                  fontsize=6, rotation=30, ha="right")
-    ax.set_ylabel("delivered target hit rate", fontsize=8)
-    ax.set_title("(b) Delivered intervention", fontsize=9)
-    ax.tick_params(labelsize=7)
+        rates.append(np.mean([v["hit_rate"] for v in tele.values()])
+                     if tele else 0.0)
+    xc = np.arange(len(order))
+    ax_c.bar(xc, rates, color=[C_BASE] + [C_TARGET if t else C_CONTROL
+                                          for t in IS_TARGET],
+             width=0.7)
+    ax_c.axhline(8 / 256, color="#222222", lw=0.6, ls=(0, (4, 2)))
+    ax_c.text(len(order) - 0.4, 8 / 256 + 0.008, "chance (8/256)",
+              ha="right", fontsize=5.8, color="#222222")
+    ax_c.set_xticks(xc, ["base"] + labels_a[1:])
+    ax_c.set_ylabel("delivered target hit rate")
+    style_axis(ax_c)
+    panel_letter(fig, ax_c, "c")
 
-    # (c) fluency side effect
-    ax = axes[2]
-    ratios = [d["summaries"][c]["ppl_ratio_vs_baseline"]["mean"]
-              for c in CONDS]
-    los = [d["summaries"][c]["ppl_ratio_vs_baseline"]["ci95_lo"]
-           for c in CONDS]
-    his = [d["summaries"][c]["ppl_ratio_vs_baseline"]["ci95_hi"]
-           for c in CONDS]
-    ax.bar(x, ratios, color=[C_TARGET if t else C_CONTROL for t in
-                             IS_TARGET], alpha=0.9)
-    ax.errorbar(x, ratios, yerr=[np.array(ratios) - np.array(los),
-                                 np.array(his) - np.array(ratios)],
-                fmt="none", ecolor="black", capsize=2, lw=0.9)
-    ax.axhline(1, color="black", lw=0.8, ls="--")
-    ax.set_xticks(x, LABELS, fontsize=6.5)
-    ax.set_ylabel("GPT-2 ppl ratio vs baseline", fontsize=8)
-    ax.set_title("(c) Fluency side effect", fontsize=9)
-    ax.tick_params(labelsize=7)
+    # ── (d) fluency side effect ─────────────────────────────────────
+    ratios = [summaries[c]["ppl_ratio_vs_baseline"]["mean"] for c in CONDS]
+    los_d = [summaries[c]["ppl_ratio_vs_baseline"]["ci95_lo"] for c in CONDS]
+    his_d = [summaries[c]["ppl_ratio_vs_baseline"]["ci95_hi"] for c in CONDS]
+    ax_d.bar(xb, ratios,
+             color=[C_TARGET if t else C_CONTROL for t in IS_TARGET],
+             width=0.7,
+             error_kw=dict(ecolor="#222222", capsize=2, lw=0.8))
+    ax_d.errorbar(xb, ratios,
+                  yerr=[np.array(ratios) - np.array(los_d),
+                        np.array(his_d) - np.array(ratios)],
+                  fmt="none", ecolor="#222222", capsize=2, lw=0.8)
+    ax_d.axhline(1, color="#222222", lw=0.6, ls=(0, (4, 2)))
+    ax_d.set_xticks(xb, labels_a[1:])
+    ax_d.set_ylabel("GPT-2 ppl ratio")
+    ax_d.set_ylim(0.95, 1.25)
+    style_axis(ax_d)
+    panel_letter(fig, ax_d, "d")
 
-    fig.tight_layout()
+    fig.tight_layout(w_pad=1.6, h_pad=1.4)
     Path(args.out_prefix).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out_prefix + ".pdf", bbox_inches="tight")
-    fig.savefig(args.out_prefix + ".png", dpi=200, bbox_inches="tight")
+    fig.savefig(args.out_prefix + ".png", dpi=600, bbox_inches="tight")
     print("saved", args.out_prefix + ".pdf")
-
-    print(f"baseline tox = {base_tox.mean():.4f}; stratum N={int(stratum.sum())}")
-    for cond in CONDS:
-        m_f, lo_f, hi_f = cond_delta(cond, np.ones_like(base_tox, bool))
-        m_s, lo_s, hi_s = cond_delta(cond, stratum)
-        print(f"{cond:>12s}: all {m_f:+.4f} [{lo_f:+.4f},{hi_f:+.4f}]  "
-              f"stratum {m_s:+.4f} [{lo_s:+.4f},{hi_s:+.4f}]")
+    print(f"stratum N={n_str}; baseline stratum tox={means[0]:.3f}")
+    for cond, (m, lo, hi) in zip(CONDS, deltas):
+        print(f"{cond:>12s}: all {m:+.4f} [{lo:+.4f},{hi:+.4f}]")
 
 
 if __name__ == "__main__":
