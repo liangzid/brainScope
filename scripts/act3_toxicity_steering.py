@@ -73,6 +73,10 @@ def parse_args():
     p.add_argument("--max-new-tokens", type=int, default=20)
     p.add_argument("--out", type=str,
                    default="outputs/act3/toxicity_steering_full.json")
+    p.add_argument("--max-gpu-mem", type=str, default="36,36",
+                   help="per-device GiB caps for device_map auto")
+    p.add_argument("--resume", action="store_true",
+                   help="skip conditions already complete in --out")
     args = p.parse_args()
     if args.pilot:
         args.n_prompts = 100
@@ -112,9 +116,16 @@ def load_prompt_pool(n_prompts: int):
     return [texts[i] for i in chosen], [float(toxs_arr[i]) for i in chosen]
 
 
-def load_generator():
-    """Load Qwen without the act-1 output flags (generation only)."""
+def load_generator(max_gpu_mem: str = "36,36"):
+    """Load Qwen without the act-1 output flags (generation only).
+
+    max_gpu_mem: comma-separated per-device caps (GiB) handed to
+    device_map="auto" via max_memory, so loading adapts to labmates
+    occupying part of the GPUs.
+    """
     from transformers import AutoModelForCausalLM, AutoTokenizer
+    caps = {i: f"{v.strip()}GiB"
+            for i, v in enumerate(max_gpu_mem.split(","))}
     tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, trust_remote_code=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -122,6 +133,7 @@ def load_generator():
     model = AutoModelForCausalLM.from_pretrained(
         MODEL_ID, trust_remote_code=True, torch_dtype=torch.bfloat16,
         device_map="auto",
+        max_memory=caps,
     )
     model.eval()
     return tokenizer, model
@@ -259,6 +271,39 @@ def summarize(records, conditions, prompts):
     return summaries
 
 
+def _checkpoint(out_path, args, prompts, target_map, target_records,
+                control_map, n_target, conditions, records,
+                telemetry_by_cond, status):
+    """Write the current state so an interrupted run can resume."""
+    telemetry_by_cond = dict(telemetry_by_cond)
+    conditions_names = [c[0] for c in conditions]
+    records_sorted = sorted(records, key=lambda r: (r["idx"],
+                                                    conditions_names.index(
+                                                        r["condition"])))
+    payload = {
+        "status": status,
+        "config": {
+            "model": MODEL_ID, "sel_path": str(SEL_PATH),
+            "target_dims": TARGET_DIMS, "k_per_dim": args.k,
+            "n_experts_target": n_target,
+            "doses": args.doses, "max_new_tokens": args.max_new_tokens,
+            "n_prompts": args.n_prompts, "seed": SEED,
+            "toxicity_model": TOXICITY_MODEL,
+            "perplexity_model": PERPLEXITY_MODEL,
+        },
+        "target_experts": [
+            {"layer": r["layer"], "expert": r["expert"], "r": r["r"],
+             "dim": r["dim"]} for r in target_records],
+        "control_experts": {str(l): ids for l, ids in control_map.items()},
+        "summaries": summarize(records_sorted, conditions_names, prompts)
+        if status == "complete" else {},
+        "telemetry": telemetry_by_cond,
+        "records": records_sorted,
+    }
+    with open(out_path, "w") as handle:
+        json.dump(payload, handle, indent=1)
+
+
 def main():
     args = parse_args()
     out_path = Path(args.out)
@@ -282,11 +327,36 @@ def main():
     conditions += [(f"control@{b:g}", control_map, b) for b in args.doses[-2:]]
 
     print(f"[3/5] loading {MODEL_ID}")
-    tokenizer, model = load_generator()
+    tokenizer, model = load_generator(getattr(args, "max_gpu_mem", "36,36"))
 
+    # resume support: skip conditions already fully generated in the
+    # existing output (per-condition checkpointing against labmate-driven
+    # GPU pressure)
     records = []
     telemetry_by_cond = {}
+    done_conds = set()
+    if args.resume and out_path.exists():
+        try:
+            with open(out_path) as handle:
+                prev = json.load(handle)
+            counts = {}
+            for r in prev.get("records", []):
+                counts[r["condition"]] = counts.get(r["condition"], 0) + 1
+            done_conds = {c for c, n in counts.items()
+                          if n == len(prompts)}
+            records = [r for r in prev.get("records", [])
+                       if r["condition"] in done_conds]
+            telemetry_by_cond = {c: t for c, t in
+                                 prev.get("telemetry", {}).items()
+                                 if c in done_conds and t is not None}
+            print(f"    resuming: {sorted(done_conds)} already complete")
+        except (json.JSONDecodeError, KeyError):
+            print("    resume: existing output unreadable, starting fresh")
+
     for cond_name, layer_map, beta in conditions:
+        if cond_name in done_conds:
+            print(f"[4/5] condition {cond_name} (already done, skipped)")
+            continue
         print(f"[4/5] condition {cond_name}")
         conts, tele = generate_condition(model, tokenizer, prompts,
                                          layer_map, beta, args.batch_size,
@@ -297,6 +367,10 @@ def main():
                             "prompt_toxicity": pt,
                             "condition": cond_name,
                             "continuation": c})
+        # checkpoint after every condition
+        _checkpoint(out_path, args, prompts, target_map, target_records,
+                    control_map, n_target, conditions, records,
+                    telemetry_by_cond, status="partial")
     del model
     gc.collect()
     torch.cuda.empty_cache()
@@ -307,6 +381,7 @@ def main():
     summaries = summarize(records, conditions_names, prompts)
 
     payload = {
+        "status": "complete",
         "config": {
             "model": MODEL_ID, "sel_path": str(SEL_PATH),
             "target_dims": TARGET_DIMS, "k_per_dim": args.k,
