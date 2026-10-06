@@ -262,13 +262,21 @@ def extract_text_routing(
     model_inputs = {key: value.to(device) for key, value in encoded.items()}
 
     capture_state = getattr(model, "_brainscope_router_capture", None)
+    # REVIEW POINT (Zi, 2026-10-06): forward through the transformer trunk
+    # (model.model) instead of the CausalLM wrapper. The wrapper always
+    # runs lm_head over the full sequence and upcasts logits to fp32
+    # (~2.1 GB at a 201k vocab x 2.6k tokens), which OOMed the
+    # single-GPU gpt-oss-20b benchmark run after 42 units. Routing
+    # capture lives in the decoder layers, so skipping lm_head and the
+    # loss loses nothing. use_cache=False avoids KV-cache memory.
+    base_model = getattr(model, "model", model)
     if capture_state is not None:
         captured, _handles = capture_state
         captured.clear()
         with torch.inference_mode():
-            model(
+            base_model(
                 **model_inputs,
-                labels=model_inputs["input_ids"],
+                use_cache=False,
                 return_dict=True,
             )
         router_layers = _as_layer_router_list(
@@ -276,9 +284,9 @@ def extract_text_routing(
         )
     else:
         with torch.inference_mode():
-            outputs = model(
+            outputs = base_model(
                 **model_inputs,
-                labels=model_inputs["input_ids"],
+                use_cache=False,
                 output_router_logits=True,
                 return_dict=True,
             )
