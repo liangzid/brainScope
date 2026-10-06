@@ -30,13 +30,12 @@ MANIFEST_PATH = Path.home() / "data_brainScope" / "benchmark_full" / "manifest_a
 OUT_DIR = Path.home() / "data_brainScope" / "routing" / "gpt-oss-20b_benchmark_full"
 
 # REVIEW POINT (团长 decision 2026-10-06): lineup pivoted from gpt-oss-120b
-# to gpt-oss-20b. The 120b checkpoint stores 65 GB as MXFP4 but transformers
-# materializes it at bf16 scale (~234 GB), which exceeded the ~86 GB of free
-# GPU memory by far. The 20b sibling keeps the OpenAI MoE family in the
-# lineup and runs on two GPUs. Caps reflect actual free memory at launch
-# (GPU 6 carried an ~19 GB labmate job); raise MAX_GIB if that job ends.
-GPUS = [2, 6]
-MAX_GIB = 28
+# to gpt-oss-20b. Second launch fix: GPU 6 gained a labmate job mid-run and
+# the 2x28GiB plan OOMed during dispatch, so the run is now single-GPU on
+# GPU 2 (dedicated 48 GiB card, ~42 GiB bf16 weights + activations fit).
+# Revisit if GPU 2 becomes occupied.
+GPUS = [2]
+MAX_GIB = 45
 
 
 def main() -> None:
