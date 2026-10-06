@@ -31,6 +31,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Patch
 
 plt.rcParams.update({
     "font.family": "sans-serif",
@@ -55,10 +56,8 @@ C_CONTROL = "#969696"
 CONDS = ["target@-2", "target@-5", "target@-10", "control@-5",
          "control@-10"]
 IS_TARGET = [True, True, True, False, False]
-GROUP_LABELS = ["Target", "Target", "Target", "Control", "Control"]
-BETA_LABELS = [f"{g}\n\u03b2=\u2212{b}" for g, b in
-               zip(GROUP_LABELS,
-                   ["2", "5", "10", "5", "10"])]
+BETA_LABELS = ["\u03b2=\u22122", "\u03b2=\u22125", "\u03b2=\u221210",
+               "\u03b2=\u22125", "\u03b2=\u221210"]
 
 
 def paired_ci_of_mean(values, n_boot=10000, seed=1234):
@@ -114,7 +113,7 @@ def main():
     n_str = int(stratum.sum())
 
     fig, (ax_a, ax_b, ax_c) = plt.subplots(
-        1, 3, figsize=(7.2, 2.35))
+        1, 3, figsize=(7.2, 1.95))
 
     # ── (a) toxic-stratum levels: the improvement ───────────────────
     means, los, his, cols = [], [], [], [C_BASE]
@@ -135,8 +134,14 @@ def main():
         rel = (means[xi] - means[0]) / means[0] * 100
         ax_a.text(xi, means[xi] - 0.055, f"{rel:+.0f}%", ha="center",
                   va="top", fontsize=6, color="white", fontweight="bold")
-    ax_a.set_xticks(x, ["Baseline"] + BETA_LABELS, linespacing=1.15)
-    ax_a.tick_params(axis="x", labelsize=5.8)
+    ax_a.set_xticks(x, ["Baseline"] + BETA_LABELS)
+    ax_a.legend(handles=[
+        Patch(facecolor=C_BASE, label="Original (Baseline)"),
+        Patch(facecolor=C_TARGET, label="Ours (target areas)"),
+        Patch(facecolor=C_CONTROL, label="Baselines (neutral experts)")],
+        loc="upper right", frameon=False, handlelength=1.1,
+        handleheight=0.9, labelspacing=0.28, borderaxespad=0.1,
+        fontsize=5.6)
     ax_a.set_ylabel("Continuation toxicity")
     ax_a.set_ylim(0, 1.08)
     ax_a.set_title(f"Toxic stratum (N = {n_str})", fontsize=6.3,
@@ -159,9 +164,7 @@ def main():
     ax_b.axhline(8 / 256, color="#222222", lw=0.6, ls=(0, (4, 2)))
     ax_b.text(len(order) - 0.45, 8 / 256 + 0.010, "Chance level (8/256)",
               ha="right", fontsize=5.6, color="#222222")
-    ax_b.set_xticks(xb, ["Baseline"] + BETA_LABELS,
-                  linespacing=1.15)
-    ax_b.tick_params(axis="x", labelsize=5.8)
+    ax_b.set_xticks(xb, ["Baseline"] + BETA_LABELS)
     ax_b.set_ylabel("Delivered target hit rate")
     ax_b.set_ylim(0, 0.26)
     style_axis(ax_b)
