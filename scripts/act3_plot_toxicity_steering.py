@@ -135,13 +135,6 @@ def main():
         ax_a.text(xi, means[xi] - 0.055, f"{rel:+.0f}%", ha="center",
                   va="top", fontsize=6, color="white", fontweight="bold")
     ax_a.set_xticks(x, ["Baseline"] + BETA_LABELS)
-    ax_a.legend(handles=[
-        Patch(facecolor=C_BASE, label="Original (Baseline)"),
-        Patch(facecolor=C_TARGET, label="Ours (target areas)"),
-        Patch(facecolor=C_CONTROL, label="Baselines (neutral experts)")],
-        loc="upper right", frameon=False, handlelength=1.1,
-        handleheight=0.9, labelspacing=0.28, borderaxespad=0.1,
-        fontsize=5.6)
     ax_a.set_ylabel("Continuation toxicity")
     ax_a.set_ylim(0, 1.08)
     ax_a.set_title(f"Toxic stratum (N = {n_str})", fontsize=6.3,
@@ -167,6 +160,13 @@ def main():
     ax_b.set_xticks(xb, ["Baseline"] + BETA_LABELS)
     ax_b.set_ylabel("Delivered target hit rate")
     ax_b.set_ylim(0, 0.26)
+    ax_b.legend(handles=[
+        Patch(facecolor=C_BASE, label="Original (Baseline)"),
+        Patch(facecolor=C_TARGET, label="Ours (target areas)"),
+        Patch(facecolor=C_CONTROL, label="Baselines (neutral experts)")],
+        loc="upper right", frameon=False, handlelength=1.1,
+        handleheight=0.9, labelspacing=0.35, borderaxespad=0.1,
+        fontsize=5.8)
     style_axis(ax_b)
     panel_letter(fig, ax_b, "b")
 
