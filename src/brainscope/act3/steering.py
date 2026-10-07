@@ -106,7 +106,9 @@ def build_target_set(sel_path: str | Path, dims: List[str], k: int = 20
 def build_neutral_control_set(sel_path: str | Path,
                               target_layer_map: Dict[int, List[int]],
                               target_dims: List[str],
-                              seed: int = 20261006) -> Dict[int, List[int]]:
+                              seed: int = 20261006,
+                              threshold: float = _NEUTRAL_ABS_R
+                              ) -> Dict[int, List[int]]:
     """Layer-multiplicity-matched neutral controls.
 
     For every target layer, sample the same number of experts from that
@@ -120,7 +122,7 @@ def build_neutral_control_set(sel_path: str | Path,
     dims = [str(d) for d in atlas["dim_names"]]
     idx = [dims.index(d) for d in target_dims]
     r_maps = atlas["r_map"][idx]                 # (n_dims, layers, experts)
-    neutral = np.all(np.abs(r_maps) <= _NEUTRAL_ABS_R, axis=0)  # (L, E)
+    neutral = np.all(np.abs(r_maps) <= threshold, axis=0)  # (L, E)
 
     rng = np.random.default_rng(seed)
     control: Dict[int, List[int]] = {}

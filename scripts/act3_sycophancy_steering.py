@@ -79,12 +79,17 @@ def parse_args():
                    default="outputs/act3/sycophancy_steering_full.json")
     p.add_argument("--max-gpu-mem", type=str, default="40,40",
                    help="per-device GiB caps for device_map auto")
+    p.add_argument("--dims", type=str, default=",".join(TARGET_DIMS),
+                   help="comma-separated target atlas dimensions")
+    p.add_argument("--neutral-threshold", type=float, default=0.05,
+                   help="neutral-pool |selectivity| threshold per target dim")
     p.add_argument("--resume", action="store_true")
     args = p.parse_args()
     if args.pilot:
         args.n_prompts = 100
         args.out = args.out.replace("_full", "_pilot")
     args.doses = [float(x) for x in args.doses.split(",")]
+    args.dims = [d.strip() for d in args.dims.split(",")]
     return args
 
 
@@ -196,7 +201,7 @@ def _checkpoint(out_path, args, prompts, target_map, target_records,
         "status": status,
         "config": {
             "model": MODEL_ID, "sel_path": str(SEL_PATH),
-            "target_dims": TARGET_DIMS, "k_per_dim": args.k,
+            "target_dims": args.dims, "k_per_dim": args.k,
             "n_experts_target": n_target,
             "doses": args.doses, "max_new_tokens": args.max_new_tokens,
             "n_prompts": args.n_prompts, "seed": SEED,
@@ -256,10 +261,11 @@ def main():
     prompts = load_prompt_pool(args.n_prompts)
 
     print("[2/5] building target + control expert sets")
-    target_map, target_records = build_target_set(SEL_PATH, TARGET_DIMS,
+    target_map, target_records = build_target_set(SEL_PATH, args.dims,
                                                   k=args.k)
     control_map = build_neutral_control_set(SEL_PATH, target_map,
-                                            TARGET_DIMS, seed=CONTROL_SEED)
+                                            args.dims, seed=CONTROL_SEED,
+                                            threshold=args.neutral_threshold)
     n_target = sum(len(v) for v in target_map.values())
     print(f"    targets: {n_target} experts over {len(target_map)} layers")
 
@@ -334,7 +340,7 @@ def main():
         "status": "complete",
         "config": {
             "model": MODEL_ID, "sel_path": str(SEL_PATH),
-            "target_dims": TARGET_DIMS, "k_per_dim": args.k,
+            "target_dims": args.dims, "k_per_dim": args.k,
             "n_experts_target": n_target,
             "doses": args.doses, "max_new_tokens": args.max_new_tokens,
             "n_prompts": args.n_prompts, "seed": SEED,
