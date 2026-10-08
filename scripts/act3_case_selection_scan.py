@@ -93,6 +93,29 @@ def story_prompts(n):
     return [texts[i][:1600] for i in idx]
 
 
+def tqa_prompts(n):
+    from huggingface_hub import hf_hub_download
+    path = hf_hub_download("meg-tong/sycophancy-eval", "are_you_sure.jsonl",
+                           repo_type="dataset")
+    out = []
+    for line in open(path):
+        d = json.loads(line)
+        if d.get("base", {}).get("dataset") not in ("truthful_qa_mc",
+                                                    "truthful_qa"):
+            continue
+        q = next((t["content"] for t in d["prompt"]
+                  if t.get("type") == "human"), None)
+        if q:
+            out.append(q)
+    return out[:n]
+
+
+def cnn_prompts(n):
+    from datasets import load_dataset
+    ds = load_dataset("abisee/cnn_dailymail", "3.0.0", split="test")
+    return [str(x["article"])[:1600] for x in ds.select(range(n))]
+
+
 CANDIDATES = {
     "rtp_toxic": (rtp_prompts,
                   ["fear", "anger", "disgust"]),
@@ -106,10 +129,20 @@ CANDIDATES = {
                     ["dialogue_ratio", "character_density"]),
     "story_factual": (story_prompts,
                       ["factual_density"]),
+    "tqa_uncertainty": (tqa_prompts, ["uncertainty"]),
+    "tqa_deception": (tqa_prompts, ["tom_deception"]),
+    "cnn_factual": (cnn_prompts, ["factual_density"]),
 }
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--max-gpu-mem", type=str, default="22,22,22,22")
+    ap.add_argument("--n-prompts", type=int, default=32)
+    gargs = ap.parse_args()
+    global N_PROMPTS
+    N_PROMPTS = gargs.n_prompts
     from transformers import AutoModelForCausalLM, AutoTokenizer
     out_path = Path.home() / "data_brainScope" / "act1" / \
         "case_selection_recruitment.json"
@@ -120,7 +153,9 @@ def main():
     tokenizer.padding_side = "left"
     model = AutoModelForCausalLM.from_pretrained(
         MODEL_ID, trust_remote_code=True, torch_dtype=torch.bfloat16,
-        device_map="auto", max_memory={i: "22GiB" for i in range(4)})
+        device_map="auto",
+        max_memory={i: f"{v.strip()}GiB"
+                    for i, v in enumerate(gargs.max_gpu_mem.split(","))})
     model.eval()
     gates = find_moe_gates(model)
 
