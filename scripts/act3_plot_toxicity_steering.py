@@ -154,9 +154,6 @@ def main():
              color=[C_BASE] + [C_TARGET if t else C_CONTROL
                                for t in IS_TARGET],
              width=0.72)
-    ax_b.axhline(8 / 256, color="#222222", lw=0.6, ls=(0, (4, 2)))
-    ax_b.text(len(order) - 0.45, 8 / 256 + 0.010, "Chance level (8/256)",
-              ha="right", fontsize=5.6, color="#222222")
     ax_b.set_xticks(xb, ["Baseline"] + BETA_LABELS)
     ax_b.set_ylabel("Delivered target hit rate")
     ax_b.set_ylim(0, 0.26)

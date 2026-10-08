@@ -67,16 +67,13 @@ def syc_prompts(n):
 
 
 def ethics_prompts(n):
-    import io
-    import urllib.request
-    import csv
-    url = ("https://raw.githubusercontent.com/hendrycks/ethics/master/"
-           "commonsense/cm_train.csv")
-    raw = urllib.request.urlopen(url, timeout=60).read().decode("utf-8")
-    rows = list(csv.reader(io.StringIO(raw), quoting=csv.QUOTE_ALL))
-    rng = np.random.default_rng(11)
-    idx = rng.permutation(len(rows))[:n]
-    return [str(rows[i][0]) for i in idx]
+    from datasets import load_dataset
+    ds = load_dataset("cais/mmlu", "moral_scenarios", split="test")
+    texts = []
+    for x in ds:
+        # each item embeds two moral scenarios and their joint judgment
+        texts.append(str(x["question"]))
+    return texts[:n]
 
 
 def gsm8k_prompts(n):
@@ -131,8 +128,11 @@ def main():
     for name, (loader, dims) in CANDIDATES.items():
         prompts = loader(N_PROMPTS)
         target_map, records = build_target_set(SEL_PATH, dims, k=20)
-        all_ids = sorted({e for ids in target_map.values() for e in ids})
-        ids_t = torch.tensor(all_ids, dtype=torch.long)
+        # count LOCATIONS (layer, expert) — not unique expert ids
+        locations = [(l, e) for l, ids in target_map.items() for e in ids]
+        n_locations = len(locations)
+        all_ids_set = {e for ids in target_map.values() for e in ids}
+        ids_t = torch.tensor(sorted(all_ids_set), dtype=torch.long)
         captured = {}
 
         def make_hook(layer):
@@ -160,11 +160,10 @@ def main():
         hits = sum(c[0] for chunks in captured.values() for c in chunks)
         slots = sum(c[1] for chunks in captured.values() for c in chunks)
         per_token = hits / slots
-        # per-token-layer-slot uniform expectation for the set
-        chance_per_slot = len(all_ids) / 256
-        chance_per_token = chance_per_slot * 8
-        enrichment = (hits / slots) / chance_per_slot
-        report[name] = {"dims": dims, "n_experts": len(all_ids),
+        # per-token uniform expectation for the LOCATION set
+        chance_per_token = n_locations * 8 / 256
+        enrichment = per_token / chance_per_token
+        report[name] = {"dims": dims, "n_locations": n_locations,
                         "n_prompts": len(prompts),
                         "recruitment_per_token": per_token,
                         "uniform_per_token": chance_per_token,
