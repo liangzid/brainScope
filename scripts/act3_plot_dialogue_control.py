@@ -90,7 +90,7 @@ def main():
     base = by_cond["baseline"]
     idxs = sorted(base)
 
-    fig, (ax_a, ax_b, ax_c) = plt.subplots(1, 3, figsize=(7.2, 2.1))
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(5.2, 2.1))
 
     # ── (a) levels ──────────────────────────────────────────────────
     conds_a = ["baseline", "target@-3", "target@3", "control@-3",
@@ -145,22 +145,6 @@ def main():
     style_axis(ax_b)
     panel_letter(fig, ax_b, "b")
 
-    # ── (c) paired per-prompt scatter, baseline vs Ours beta=+3 ────
-    t3 = by_cond["target@3"]
-    common = [i for i in idxs if i in t3]
-    bx = np.array([base[i]["dialogue_fraction"] for i in common])
-    ty = np.array([t3[i]["dialogue_fraction"] for i in common])
-    ax_c.plot([0, max(bx.max(), ty.max()) * 1.05] * 2,
-              [0, max(bx.max(), ty.max()) * 1.05] * 2,
-              color="#222222", lw=0.7, ls=(0, (4, 2)))
-    ax_c.scatter(bx, ty, s=11, color=C_TARGET, alpha=0.55,
-                 edgecolors="none")
-    ax_c.set_xlabel("Baseline dialogue density")
-    ax_c.set_ylabel("Ours $\\beta$=+3 density")
-    ax_c.set_title(f"paired prompts (N = {len(common)})", fontsize=6.3,
-                   loc="right", style="italic", color="#444444")
-    style_axis(ax_c)
-    panel_letter(fig, ax_c, "c")
 
     fig.tight_layout(w_pad=1.4)
     Path(args.out_prefix).parent.mkdir(parents=True, exist_ok=True)
