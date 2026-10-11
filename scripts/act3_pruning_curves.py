@@ -39,7 +39,7 @@ from act3_dialogue_control import load_story_prompts
 
 MODEL_ID = "Qwen/Qwen3.6-35B-A3B"
 N_LOCATIONS = 40 * 256
-BUDGETS = [0.025, 0.05, 0.10, 0.15, 0.20]
+BUDGETS = [0.025, 0.05, 0.075, 0.10, 0.125, 0.15, 0.175, 0.20]
 MMLU_N = 500
 SEED = 1234
 _LETTER_RE = re.compile(r"\((A|B|C|D)\)")
@@ -49,7 +49,7 @@ _BARE_RE = re.compile(r"^\s*(A|B|C|D)\b")
 def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--max-gpu-mem", type=str, default="26,26,23,21")
-    p.add_argument("--mmlu-n", type=int, default=250)
+    p.add_argument("--mmlu-n", type=int, default=500)
     p.add_argument("--out", type=str,
                    default="outputs/act3/pruning_curves.json")
     args = p.parse_args()
@@ -98,15 +98,19 @@ def main():
         except json.JSONDecodeError:
             results = {}
 
-    if "baseline" not in results:
-        print("[4/5] baseline (0%)")
-        results["baseline"] = {
-            "wikitext_ppl": wikitext_ppl(model, tokenizer),
-            **mmlu_accuracy(model, tokenizer, mmlu_items)}
-        print("   ", results["baseline"])
-        save()
-    else:
+    if "baseline" in results:
         print("[4/5] baseline already done")
+    else:
+        print("[4/5] baseline (0%)")
+        try:
+            results["baseline"] = {
+                "wikitext_ppl": wikitext_ppl(model, tokenizer),
+                **mmlu_accuracy(model, tokenizer, mmlu_items)}
+            print("   ", results["baseline"])
+            save()
+        except (torch.OutOfMemoryError, RuntimeError) as err:
+            print(f"    baseline failed ({type(err).__name__}) — aborting")
+            raise
 
     rng_main = np.random.default_rng(SEED)
     arms = [("ours", "atlas-low"), ("freq", "freq-low"), ("random", None)]
@@ -127,8 +131,9 @@ def main():
                 layer_map.setdefault(l, []).append(e)
             print(f"[5/5] {name}: pruning {n_prune} locations")
             try:
-                ppl = wikitext_ppl(model, tokenizer)
-                acc = mmlu_accuracy(model, tokenizer, mmlu_items)
+                with install_logit_bias(model, layer_map, -1e4):
+                    ppl = wikitext_ppl(model, tokenizer)
+                    acc = mmlu_accuracy(model, tokenizer, mmlu_items)
                 results[name] = {"policy": policy, "budget": budget,
                                  "n_pruned": n_prune,
                                  "wikitext_ppl": ppl, **acc}
