@@ -167,10 +167,12 @@ def main():
              error_kw=dict(ecolor="#222222", capsize=1.6, lw=0.7))
     for xi in x2[1:]:
         rel = (dmeans[xi] - dmeans[0]) / dmeans[0] * 100
-        ytext = dmeans[xi] + 0.010 if rel > 0 else dmeans[xi] - 0.010
-        va = "bottom" if rel > 0 else "top"
-        ax_c.text(xi, ytext, f"{rel:+.0f}%", ha="center", va=va,
-                  fontsize=5.8, color="white", fontweight="bold")
+        ax_c.text(xi, dmeans[xi] - 0.008, f"{rel:+.0f}%", ha="center",
+                  va="top", fontsize=6.2, color="white",
+                  fontweight="bold")
+    ax_c.axhline(dmeans[0], color="#222222", lw=0.7, ls=(0, (4, 2)))
+    ax_c.text(-0.42, dmeans[0] + 0.004, "baseline", fontsize=5.2,
+              color="#222222")
     ax_c.set_xticks(x2, labels2)
     ax_c.tick_params(axis="x", labelsize=5.0)
     ax_c.set_ylabel("Dialogue density")
