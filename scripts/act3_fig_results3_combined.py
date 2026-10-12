@@ -97,9 +97,10 @@ def main():
     tox = json.load(open(args.toxicity_json))
     dlg = json.load(open(args.dialogue_json))
     deliv = json.load(open(args.delivered_json))
-    prune = json.load(open(args.pruning_json))
-    prune_res = prune["results"]
-    base_p = prune_res["baseline"]
+    curves_path = (Path("outputs/act3/pruning_curves.json")
+                   if Path("outputs/act3/pruning_curves.json").exists()
+                   else Path("scripts/outputs/act3/pruning_curves.json"))
+    curves_json = json.load(open(curves_path))
 
     fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.1))
     (ax_a, ax_c, ax_e), (ax_b, ax_d, ax_f) = axes
@@ -178,20 +179,23 @@ def main():
     style_axis(ax_c)
     panel_letter(fig, ax_c, "c")
 
-    # ══════════════ col 3: Case 3 pruning curves ══════════════
-    style3 = {"atlas-low": (C_TARGET, "o", "Atlas"),
-              "freq-low": ("#2166ac", "^", "Frequency"),
+    # ══════════════ col 3: Case 3 pruning curves (dense 2.5-20%) ═══
+    style3 = {"ours": (C_TARGET, "o", "Atlas-guided"),
+              "freq": ("#2166ac", "^", "Frequency-guided"),
               "random": (C_CONTROL, "s", "Random")}
-    budgets = [25, 50, 75]
+    arm_of = {"ours": "ours", "freq": "freq", "random": "random"}
+    budgets = [2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20]
+    cur_res = curves_json["results"]
+    cur_base = cur_res["baseline"]
     for policy, (color, marker, lab) in style3.items():
-        keys = sorted(k for k in prune_res if k.startswith(f"{policy}@"))
-        xs = [int(re.search(r"@(\d+)%", k).group(1)) for k in keys]
-        ys = [prune_res[k]["accuracy"] * 100 for k in keys]
-        ax_e.plot(xs, ys, color=color, marker=marker, ms=3.5, lw=1.1,
-                  label=lab)
-    ax_e.axhline(base_p["accuracy"] * 100, color="#222222", lw=0.7,
+        pts = sorted((v["budget"] * 100, v["accuracy"] * 100)
+                     for k, v in cur_res.items()
+                     if k.startswith(f"{arm_of[policy]}@"))
+        ax_e.plot([pt[0] for pt in pts], [pt[1] for pt in pts],
+                  color=color, marker=marker, ms=3.5, lw=1.1, label=lab)
+    ax_e.axhline(cur_base["accuracy"] * 100, color="#222222", lw=0.7,
                  ls=(0, (4, 2)))
-    ax_e.text(0.02, base_p["accuracy"] * 100, "unpruned",
+    ax_e.text(0.02, cur_base["accuracy"] * 100, "unpruned",
               transform=ax_e.get_yaxis_transform(), ha="left",
               va="bottom", fontsize=5.2, color="#222222")
     ax_e.set_xticks(budgets)
@@ -237,11 +241,12 @@ def main():
 
     # (f) Case 3 ppl curves
     for policy, (color, marker, lab) in style3.items():
-        keys = sorted(k for k in prune_res if k.startswith(f"{policy}@"))
-        xs = [int(re.search(r"@(\d+)%", k).group(1)) for k in keys]
-        ys = [prune_res[k]["wikitext_ppl"] for k in keys]
-        ax_f.plot(xs, ys, color=color, marker=marker, ms=3.5, lw=1.1)
-    ax_f.axhline(base_p["wikitext_ppl"], color="#222222", lw=0.7,
+        pts = sorted((v["budget"] * 100, v["wikitext_ppl"])
+                     for k, v in cur_res.items()
+                     if k.startswith(f"{arm_of[policy]}@"))
+        ax_f.plot([pt[0] for pt in pts], [pt[1] for pt in pts],
+                  color=color, marker=marker, ms=3.5, lw=1.1)
+    ax_f.axhline(cur_base["wikitext_ppl"], color="#222222", lw=0.7,
                  ls=(0, (4, 2)))
     ax_f.set_xticks(budgets)
     ax_f.set_xlabel("Experts pruned (%)")
