@@ -198,7 +198,8 @@ def main():
     ax_e.text(0.02, cur_base["accuracy"] * 100, "unpruned",
               transform=ax_e.get_yaxis_transform(), ha="left",
               va="bottom", fontsize=5.2, color="#222222")
-    ax_e.set_xticks(budgets)
+    ax_e.set_ylim(0, 30)
+    ax_e.set_xticks([2.5, 10, 20, 35, 50, 75])
     ax_e.set_xlabel("Experts pruned (%)")
     ax_e.set_ylabel("MMLU accuracy (%)")
     ax_e.set_title("Case 3: pruning", **CASE_TITLE_KW)
