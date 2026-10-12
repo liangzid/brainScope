@@ -74,7 +74,7 @@ def main():
         pts = sorted(((v["budget"] * 100, v["wikitext_ppl"],
                        v.get("accuracy"))
                       for k, v in results.items()
-                      if v.get("policy") == policy))
+                      if k.startswith(f"{policy}@")))
         xs = [pt[0] for pt in pts]
         ax_a.plot(xs, [pt[1] for pt in pts], color=st["color"],
                   marker=st["marker"], ms=3.5, lw=1.1, label=st["label"])
