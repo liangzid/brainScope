@@ -39,7 +39,7 @@ from act3_dialogue_control import load_story_prompts
 
 MODEL_ID = "Qwen/Qwen3.6-35B-A3B"
 N_LOCATIONS = 40 * 256
-BUDGETS = [0.025, 0.05, 0.075, 0.10, 0.125, 0.15, 0.175, 0.20]
+BUDGETS = [0.30, 0.35, 0.40, 0.45]
 MMLU_N = 500
 SEED = 1234
 _LETTER_RE = re.compile(r"\((A|B|C|D)\)")
