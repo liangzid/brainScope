@@ -88,7 +88,9 @@ def main():
                     default=str(Path.home() / "data_brainScope" / "act1" /
                                 "dialogue_delivered_telemetry.json"))
     ap.add_argument("--pruning-json", type=str,
-                    default="outputs/act3/pruning_matrix.json")
+                    default="scripts/outputs/act3/pruning_matrix.json")
+    ap.add_argument("--dissoc-json", type=str,
+                    default="outputs/act3/task_dissociation.json")
     ap.add_argument("--stratum-min", type=float, default=0.3)
     ap.add_argument("--out-prefix", type=str,
                     default="outputs/act3/fig_results3_combined")
@@ -97,10 +99,21 @@ def main():
     tox = json.load(open(args.toxicity_json))
     dlg = json.load(open(args.dialogue_json))
     deliv = json.load(open(args.delivered_json))
+    matrix_path = (Path("scripts/outputs/act3/pruning_matrix.json")
+                   if Path("scripts/outputs/act3/pruning_matrix.json").exists()
+                   else Path(args.pruning_json))
+    matrix = json.load(open(matrix_path))
     curves_path = (Path("outputs/act3/pruning_curves.json")
                    if Path("outputs/act3/pruning_curves.json").exists()
                    else Path("scripts/outputs/act3/pruning_curves.json"))
     curves_json = json.load(open(curves_path))
+    dissoc_path = (Path("outputs/act3/task_dissociation.json")
+                   if Path("outputs/act3/task_dissociation.json").exists()
+                   else Path("scripts/outputs/act3/task_dissociation.json"))
+    dissoc = json.load(open(dissoc_path))
+    # merge the 25/50/75 matrix configs into the same series
+    cur_res = curves_json["results"]
+    cur_res.update(matrix["results"])
 
     fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.1))
     (ax_a, ax_c, ax_e), (ax_b, ax_d, ax_f) = axes
@@ -188,93 +201,65 @@ def main():
     style_axis(ax_c)
     panel_letter(fig, ax_c, "c")
 
-    # ══════════════ col 3: Case 3 pruning curves (dense 2.5-20%) ═══
-    style3 = {"ours": (C_TARGET, "o", "Atlas-guided"),
-              "freq": ("#2166ac", "^", "Frequency-guided"),
-              "random": (C_CONTROL, "s", "Random")}
-    arm_of = {"ours": "ours", "freq": "freq", "random": "random"}
-    budgets = [2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20]
-    cur_res = curves_json["results"]
-    cur_base = cur_res["baseline"]
-    for policy, (color, marker, lab) in style3.items():
-        pts = sorted((v["budget"] * 100, v["accuracy"] * 100)
-                     for k, v in cur_res.items()
-                     if k.startswith(f"{arm_of[policy]}@"))
-        ax_e.plot([pt[0] for pt in pts], [pt[1] for pt in pts],
-                  color=color, marker=marker, ms=3.5, lw=1.1, label=lab)
-    ax_e.axhline(cur_base["accuracy"] * 100, color="#222222", lw=0.7,
-                 ls=(0, (4, 2)))
-    ax_e.text(0.02, cur_base["accuracy"] * 100, "unpruned",
-              transform=ax_e.get_yaxis_transform(), ha="left",
-              va="bottom", fontsize=5.2, color="#222222")
-    ax_e.set_ylim(0, 30)
-    ax_e.set_xticks([2.5, 10, 20, 35, 50, 75])
-    ax_e.set_xlabel("Experts pruned (%)")
-    ax_e.set_ylabel("MMLU accuracy (%)")
-    ax_e.set_title("Case 3: pruning", **CASE_TITLE_KW)
-    ax_e.legend(fontsize=5.0, loc="lower left", frameon=False)
+    # ══════════════ col 3: Case 3 task double-dissociation ═══════
+    arms_d = ["baseline", "prune-emotion", "prune-reasoning",
+              "random-emotion", "random-reasoning"]
+    labels3 = ["Base", "Ours\n(emotion)", "Ours\n(reasoning)",
+               "Random\n(emotion-n)", "Random\n(reasoning-n)"]
+    cols3 = [C_BASE, C_TARGET, C_TARGET, C_CONTROL, C_CONTROL]
+
+    def wilson(p_hat, n):
+        z = 1.96
+        den = 1 + z ** 2 / n
+        center = (p_hat + z ** 2 / (2 * n)) / den
+        half = z * np.sqrt(p_hat * (1 - p_hat) / n +
+                           z ** 2 / (4 * n ** 2)) / den
+        return center - half, center + half
+
+    mmlu_acc = [dissoc["results"][a]["mmlu_accuracy"] for a in arms_d]
+    mmlu_ci = [wilson(dissoc["results"][a]["mmlu_accuracy"], 300)
+               for a in arms_d]
+    sst_acc = [dissoc["results"][a]["sst_accuracy"] for a in arms_d]
+    sst_ci = [wilson(dissoc["results"][a]["sst_accuracy"], 300)
+              for a in arms_d]
+
+    # (e) MMLU accuracy under area-targeted pruning
+    xe = np.arange(len(arms_d))
+    ax_e.bar(xe, mmlu_acc, color=cols3, width=0.68)
+    ax_e.errorbar(xe, mmlu_acc,
+                  yerr=[np.array(mmlu_acc) - np.array([c[0] for c in mmlu_ci]),
+                        np.array([c[1] for c in mmlu_ci]) - np.array(mmlu_acc)],
+                  fmt="none", ecolor="#222222", capsize=2, lw=0.7)
+    ax_e.axhline(0.25, color="#222222", lw=0.7, ls=(0, (4, 2)))
+    ax_e.text(4.45, 0.25 + 0.006, "chance", ha="right", fontsize=5.0,
+              color="#222222")
+    ax_e.set_xticks(xe, ["Baseline", "Ours\n(emotion)", "Ours\n(reason.)",
+                         "Random\n(emotion-n)", "Random\n(reason-n)"],
+                    linespacing=1.15)
+    ax_e.tick_params(axis="x", labelsize=4.8)
+    ax_e.set_ylabel("MMLU accuracy")
+    ax_e.set_ylim(0, 0.75)
+    ax_e.set_title("Case 3: exam task (MMLU)", **CASE_TITLE_KW)
     style_axis(ax_e)
     panel_letter(fig, ax_e, "e")
 
-    # ══════════════ row 2: delivered / cost panels ══════════════
-    # (b) Case 1 delivered target experts per token
-    tele1 = tox["telemetry"]
-    conds1b = ["target@-2", "target@-5", "target@-10",
-               "control@-5", "control@-10"]
-    rates1 = []
-    for cond in conds1b:
-        tele = tele1.get(cond)
-        rates1.append(np.mean([v["hit_rate"] for v in tele.values()])
-                      if tele else 0.0)
-    base_rate1 = float(np.mean([v["hit_rate"] for v in
-                                tele1["baseline"].values()]))
-    ax_b.axhline(base_rate1, color="#222222", lw=0.7, ls=(0, (4, 2)))
-    ax_b.text(0.02, base_rate1, "before intervention", ha="left",
-              va="bottom", fontsize=5.2, color="#222222")
-    x_b = np.arange(len(conds1b))
-    ax_b.bar(x_b, rates1, color=cols1, width=0.72)
-    ax_b.set_xticks(x_b, labels1)
-    ax_b.tick_params(axis="x", labelsize=5.0)
-    ax_b.set_ylabel("Target experts per token")
-    ax_b.set_title("Case 1: delivered intervention", **CASE_TITLE_KW)
-    style_axis(ax_b)
-    panel_letter(fig, ax_b, "b")
-
-    # (d) Case 2 delivered occupancy (%)
-    conds2d = ["target@-3", "target@3", "control@-3",
-               "control@3"]
-    occ2 = []
-    for cond in conds2d:
-        v = deliv[cond]
-        occ2.append(v["hits"] / v["slots"] * 100)
-    base_occ = deliv["baseline"]["hits"] / deliv["baseline"]["slots"] * 100
-    ax_d.axhline(base_occ, color="#222222", lw=0.7, ls=(0, (4, 2)))
-    ax_d.text(0.02, base_occ + 0.4, "before intervention", ha="left",
-              va="bottom", fontsize=5.2, color="#222222")
-    x_d = np.arange(len(conds2d))
-    ax_d.bar(x_d, occ2, color=cols2, width=0.7)
-    ax_d.set_xticks(x_d, labels2)
-    ax_d.tick_params(axis="x", labelsize=5.0)
-    ax_d.set_ylabel("Router slots held by targets (%)")
-    ax_d.set_title("Case 2: delivered intervention", **CASE_TITLE_KW)
-    style_axis(ax_d)
-    panel_letter(fig, ax_d, "d")
-
-    # (f) Case 3 ppl curves
-    for policy, (color, marker, lab) in style3.items():
-        pts = sorted((v["budget"] * 100, v["wikitext_ppl"])
-                     for k, v in cur_res.items()
-                     if k.startswith(f"{arm_of[policy]}@"))
-        ax_f.plot([pt[0] for pt in pts], [pt[1] for pt in pts],
-                  color=color, marker=marker, ms=3.5, lw=1.1)
-    ax_f.axhline(cur_base["wikitext_ppl"], color="#222222", lw=0.7,
-                 ls=(0, (4, 2)))
-    ax_f.set_xticks(budgets)
-    ax_f.set_xlabel("Experts pruned (%)")
-    ax_f.set_ylabel("WikiText-2 perplexity")
-    ax_f.set_title("Case 3: perplexity cost", **CASE_TITLE_KW)
+    # (f) SST-2 sentiment accuracy under the same prunes
+    xf = np.arange(len(arms_d))
+    ax_f.bar(xf, sst_acc, color=cols3, width=0.68)
+    ax_f.errorbar(xf, sst_acc,
+                  yerr=[np.array(sst_acc) - np.array([c[0] for c in sst_ci]),
+                        np.array([c[1] for c in sst_ci]) - np.array(sst_acc)],
+                  fmt="none", ecolor="#222222", capsize=2, lw=0.7)
+    ax_f.set_xticks(xf, ["Baseline", "Ours\n(emotion)", "Ours\n(reason.)",
+                         "Random\n(emotion-n)", "Random\n(reason-n)"],
+                    linespacing=1.15)
+    ax_f.tick_params(axis="x", labelsize=4.8)
+    ax_f.set_ylabel("SST-2 sentiment accuracy")
+    ax_f.set_ylim(0, 1.05)
+    ax_f.set_title("Case 3: emotion task (SST-2)", **CASE_TITLE_KW)
     style_axis(ax_f)
     panel_letter(fig, ax_f, "f")
+
 
     fig.tight_layout(w_pad=1.5, h_pad=1.6)
     Path(args.out_prefix).parent.mkdir(parents=True, exist_ok=True)
