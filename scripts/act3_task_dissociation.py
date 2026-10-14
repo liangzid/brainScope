@@ -201,20 +201,41 @@ def main():
 
     results = {}
     samples = {}
+    sst_gold = [s["label"] for s in sst]
+
+    def sst_pred(text):
+        tl = text.lower()[:80]
+        has_pos = "positive" in tl
+        has_neg = "negative" in tl
+        if has_pos and not has_neg:
+            return 1
+        if has_neg and not has_pos:
+            return 0
+        return None
+
     for arm_name, layer_map in arms:
         print(f"[4/5] arm {arm_name}")
         sst_texts = run_task(model, tokenizer, sst_contents, layer_map,
                              batch_size=8, max_new_tokens=12)
         mmlu_texts = run_task(model, tokenizer, mmlu_contents, layer_map,
                               batch_size=8, max_new_tokens=512)
-        sst_pos = sum(1 for t in sst_texts
-                      if "positive" in t.lower()[:40])
-        sst_results = {"n": len(sst), "positive_rate": sst_pos / len(sst)}
+        preds = [sst_pred(t) for t in sst_texts]
+        sst_acc = np.mean([1.0 if p is not None and p == g else 0.0
+                           for p, g in zip(preds, sst_gold)])
+        sst_parse = np.mean([1.0 if p is not None else 0.0
+                             for p in preds])
+        sst_pos = np.mean([1.0 if p == 1 else 0.0 for p in preds
+                           if p is not None] or [0.0])
+        sst_results = {"n": len(sst), "positive_rate": float(sst_pos),
+                       "sst_accuracy": float(sst_acc),
+                       "sst_parse_rate": float(sst_parse)}
         correct = sum(1 for it, t in zip(mmlu, mmlu_texts)
                       if _check(t, it))
         parsed = sum(1 for t in mmlu_texts if _last_letter(t))
         results[arm_name] = {
             "sst_positive_rate": sst_results["positive_rate"],
+            "sst_accuracy": sst_results["sst_accuracy"],
+            "sst_parse_rate": sst_results["sst_parse_rate"],
             "mmlu_correct": correct, "mmlu_parse": parsed,
             "mmlu_accuracy": correct / max(len(mmlu), 1),
             "mmlu_parse_rate": parsed / max(len(mmlu), 1)}
