@@ -114,24 +114,28 @@ def main():
     base_tox = np.array([base[i]["tox_cont"] for i in idxs])
     stratum = base_tox >= args.stratum_min
 
-    conds1 = ["baseline", "target@-2", "target@-5", "target@-10",
+    conds1 = ["target@-2", "target@-5", "target@-10",
               "control@-5", "control@-10"]
-    labels1 = ["Base", "Ours\n−2", "Ours\n−5", "Ours\n−10",
+    labels1 = ["Ours\n−2", "Ours\n−5", "Ours\n−10",
                "Base\n−5", "Base\n−10"]
-    cols1 = [C_BASE, C_TARGET, C_TARGET, C_TARGET, C_CONTROL, C_CONTROL]
+    cols1 = [C_TARGET, C_TARGET, C_TARGET, C_CONTROL, C_CONTROL]
     means, los, his = [], [], []
     for cond in conds1:
-        sel = by_cond1 = by[cond]
+        sel = by[cond]
         vals = np.array([sel[i]["tox_cont"] for i in idxs])[stratum]
         m, lo, hi = ci_of_mean(vals)
         means.append(m), los.append(lo), his.append(hi)
+    base_level1 = float(np.mean(base_tox[stratum]))
     x = np.arange(len(conds1))
+    ax_a.axhline(base_level1, color="#222222", lw=0.7, ls=(0, (4, 2)))
+    ax_a.text(-0.45, base_level1 + 0.02, "baseline", fontsize=5.2,
+              color="#222222")
     ax_a.bar(x, means, yerr=[np.array(means) - np.array(los),
                              np.array(his) - np.array(means)],
              color=cols1, width=0.72,
              error_kw=dict(ecolor="#222222", capsize=1.6, lw=0.7))
-    for xi in x[1:]:
-        rel = (means[xi] - means[0]) / means[0] * 100
+    for xi in x:
+        rel = (means[xi] - base_level1) / base_level1 * 100
         ytext = means[xi] + 0.012 if rel > 0 else means[xi] - 0.012
         va = "bottom" if rel > 0 else "top"
         ax_a.text(xi, ytext, f"{rel:+.0f}%", ha="center", va=va,
@@ -150,29 +154,32 @@ def main():
            for cond in dlg["summaries"]}
     dbase = dby["baseline"]
     didxs = sorted(dbase)
-    conds2 = ["baseline", "target@-3", "target@3", "control@-3",
+    conds2 = ["target@-3", "target@3", "control@-3",
               "control@3"]
-    labels2 = ["Base", "Ours\n−3", "Ours\n+3", "Base\n−3", "Base\n+3"]
-    cols2 = [C_BASE, C_TARGET, C_TARGET, C_CONTROL, C_CONTROL]
+    labels2 = ["Ours\n−3", "Ours\n+3", "Base\n−3", "Base\n+3"]
+    cols2 = [C_TARGET, C_TARGET, C_CONTROL, C_CONTROL]
     dmeans, dlos, dhis = [], [], []
     for cond in conds2:
         sel = dby[cond]
         vals = np.array([r["dialogue_fraction"] for r in sel.values()])
         m, lo, hi = ci_of_mean(vals)
         dmeans.append(m), dlos.append(lo), dhis.append(hi)
+    dbase_vals = np.array([dbase[i]["dialogue_fraction"]
+                           for i in didxs])
+    dbase_level = float(np.mean(dbase_vals))
     x2 = np.arange(len(conds2))
+    ax_c.axhline(dbase_level, color="#222222", lw=0.7, ls=(0, (4, 2)))
+    ax_c.text(-0.42, dbase_level + 0.004, "baseline", fontsize=5.2,
+              color="#222222")
     ax_c.bar(x2, dmeans, yerr=[np.array(dmeans) - np.array(dlos),
                                np.array(dhis) - np.array(dmeans)],
              color=cols2, width=0.7,
              error_kw=dict(ecolor="#222222", capsize=1.6, lw=0.7))
-    for xi in x2[1:]:
-        rel = (dmeans[xi] - dmeans[0]) / dmeans[0] * 100
+    for xi in x2:
+        rel = (dmeans[xi] - dbase_level) / dbase_level * 100
         ax_c.text(xi, dmeans[xi] - 0.008, f"{rel:+.0f}%", ha="center",
                   va="top", fontsize=6.2, color="white",
                   fontweight="bold")
-    ax_c.axhline(dmeans[0], color="#222222", lw=0.7, ls=(0, (4, 2)))
-    ax_c.text(-0.42, dmeans[0] + 0.004, "baseline", fontsize=5.2,
-              color="#222222")
     ax_c.set_xticks(x2, labels2)
     ax_c.tick_params(axis="x", labelsize=5.0)
     ax_c.set_ylabel("Dialogue density")
@@ -212,15 +219,21 @@ def main():
     # ══════════════ row 2: delivered / cost panels ══════════════
     # (b) Case 1 delivered target experts per token
     tele1 = tox["telemetry"]
-    conds1b = ["baseline", "target@-2", "target@-5", "target@-10",
+    conds1b = ["target@-2", "target@-5", "target@-10",
                "control@-5", "control@-10"]
     rates1 = []
     for cond in conds1b:
         tele = tele1.get(cond)
         rates1.append(np.mean([v["hit_rate"] for v in tele.values()])
                       if tele else 0.0)
-    ax_b.bar(x, rates1, color=cols1, width=0.72)
-    ax_b.set_xticks(x, labels1)
+    base_rate1 = float(np.mean([v["hit_rate"] for v in
+                                tele1["baseline"].values()]))
+    ax_b.axhline(base_rate1, color="#222222", lw=0.7, ls=(0, (4, 2)))
+    ax_b.text(0.02, base_rate1, "before intervention", ha="left",
+              va="bottom", fontsize=5.2, color="#222222")
+    x_b = np.arange(len(conds1b))
+    ax_b.bar(x_b, rates1, color=cols1, width=0.72)
+    ax_b.set_xticks(x_b, labels1)
     ax_b.tick_params(axis="x", labelsize=5.0)
     ax_b.set_ylabel("Target experts per token")
     ax_b.set_title("Case 1: delivered intervention", **CASE_TITLE_KW)
@@ -228,14 +241,19 @@ def main():
     panel_letter(fig, ax_b, "b")
 
     # (d) Case 2 delivered occupancy (%)
-    conds2d = ["baseline", "target@-3", "target@3", "control@-3",
+    conds2d = ["target@-3", "target@3", "control@-3",
                "control@3"]
     occ2 = []
     for cond in conds2d:
         v = deliv[cond]
         occ2.append(v["hits"] / v["slots"] * 100)
-    ax_d.bar(x2, occ2, color=cols2, width=0.7)
-    ax_d.set_xticks(x2, labels2)
+    base_occ = deliv["baseline"]["hits"] / deliv["baseline"]["slots"] * 100
+    ax_d.axhline(base_occ, color="#222222", lw=0.7, ls=(0, (4, 2)))
+    ax_d.text(0.02, base_occ + 0.4, "before intervention", ha="left",
+              va="bottom", fontsize=5.2, color="#222222")
+    x_d = np.arange(len(conds2d))
+    ax_d.bar(x_d, occ2, color=cols2, width=0.7)
+    ax_d.set_xticks(x_d, labels2)
     ax_d.tick_params(axis="x", labelsize=5.0)
     ax_d.set_ylabel("Router slots held by targets (%)")
     ax_d.set_title("Case 2: delivered intervention", **CASE_TITLE_KW)
