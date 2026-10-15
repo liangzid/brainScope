@@ -10,13 +10,15 @@ Row 1 = behavioural readout, row 2 = the control panel for the same case.
 Panels:
   a  Case 1  continuation toxicity on the toxic stratum (levels)
   b  Case 1  delivered target experts per token
-  c  Case 2  fear probability under the FEAR instruction by arm
-  d  Case 2  fear probability under the NEUTRAL instruction by arm
+  c  Case 2  avoidance rate on the threat-choice battery by arm
+  d  Case 2  fear probability of horror continuations (production
+             control) by arm
   e  Case 3  dialogue density (levels)
   f  Case 3  router slots held by targets (%)
 
-Data: outputs/act3/{toxicity_steering_full, fear_lesion_pilot,
-dialogue_control_full}.json + dialogue_delivered_telemetry.json.
+Data: outputs/act3/{toxicity_steering_full, fear_lesion_battery,
+fear_lesion_pilot, dialogue_control_full}.json +
+dialogue_delivered_telemetry.json.
 
     Author: Zi Liang <zi1415926.liang@connect.polyu.hk>
     Copyright (c) 2026, Zi Liang, all rights reserved.
@@ -82,45 +84,61 @@ def load_json_fallback(*paths):
     raise FileNotFoundError(paths)
 
 
-def lesion_cell_panel(ax, lesion, cell, title):
-    """One lesion cell: fear probability by arm, baseline as reference.
-
-    Bars are the intervention arms only (fear-area vs matched neutral
-    removal at k=20 and k=40); the unmodified model is the dashed
-    reference line (same convention as panels b of Case 1).
-    """
-    scores = lesion["scores"]
-    arms = [f"lesion-fear20|{cell}", f"lesion-random20|{cell}",
-            f"lesion-fear40|{cell}", f"lesion-random40|{cell}"]
+def lesion_arm_panel(ax, baseline_level, values, ylabel, title):
+    """Shared layout for Case 2 panels: 4 intervention arms, the
+    unmodified model as a dashed reference line."""
     labels = ["Fear\nk=20", "Neutral\nk=20", "Fear\nk=40",
               "Neutral\nk=40"]
     cols = [C_TARGET, C_CONTROL, C_TARGET, C_CONTROL]
-    base = scores[f"baseline|{cell}"]["fear"]
-    base_level = float(np.mean(base))
     means, los, his = [], [], []
-    for arm in arms:
-        m, lo, hi = ci_of_mean(scores[arm]["fear"])
-        means.append(m), los.append(lo), his.append(hi)
-    x = np.arange(len(arms))
-    ax.axhline(base_level, color="#222222", lw=0.7, ls=(0, (4, 2)))
-    ax.text(-0.45, base_level, "baseline", fontsize=5.2, color="#222222",
-            va="bottom")
+    for v in values:
+        means.append(v[0]), los.append(v[1]), his.append(v[2])
+    x = np.arange(len(values))
+    ax.axhline(baseline_level, color="#222222", lw=0.7, ls=(0, (4, 2)))
+    ax.text(-0.45, baseline_level, "baseline", fontsize=5.2,
+            color="#222222", va="bottom")
     ax.bar(x, means, yerr=[np.array(means) - np.array(los),
                            np.array(his) - np.array(means)],
            color=cols, width=0.72,
            error_kw=dict(ecolor="#222222", capsize=1.6, lw=0.7))
     for xi in x:
-        rel = (means[xi] - base_level) / max(base_level, 1e-9) * 100
-        ytext = means[xi] + 0.004 if rel > 0 else means[xi] - 0.004
+        rel = (means[xi] - baseline_level) / max(baseline_level, 1e-9) * 100
+        ytext = means[xi] + 0.006 if rel > 0 else means[xi] - 0.006
         va = "bottom" if rel > 0 else "top"
         ax.text(xi, ytext, f"{rel:+.0f}%", ha="center", va=va,
                 fontsize=5.8, color="white", fontweight="bold")
     ax.set_xticks(x, labels)
     ax.tick_params(axis="x", labelsize=5.0)
-    ax.set_ylabel("Fear probability")
+    ax.set_ylabel(ylabel)
     ax.set_title(title, **CASE_TITLE_KW)
-    ax.set_ylim(0, max(max(his), base_level) * 1.30)
+    ax.set_ylim(0, max(max(his), baseline_level) * 1.30)
     style_axis(ax)
+
+
+def avoidance_panel(ax, battery):
+    """Case 2 primary: avoidance rate on the threat-choice battery."""
+    rates = battery["results"]["P1|lesion-fear20"]["avoidance"]
+    arms = ["lesion-fear20", "lesion-random20",
+            "lesion-fear40", "lesion-random40"]
+    values = [(rates[a]["rate"], rates[a]["rate"] - 1.96 * np.sqrt(
+                   rates[a]["rate"] * (1 - rates[a]["rate"]) / 80),
+               rates[a]["rate"] + 1.96 * np.sqrt(
+                   rates[a]["rate"] * (1 - rates[a]["rate"]) / 80))
+              for a in arms]
+    lesion_arm_panel(ax, rates["baseline"]["rate"], values,
+                     "Avoidance rate",
+                     "Case 2: lesion, threat choices")
+
+
+def production_panel(ax, lesion):
+    """Case 2 control: horror production survives the same lesion."""
+    scores = lesion["scores"]
+    arms = ["lesion-fear20|fear_texts", "lesion-random20|fear_texts",
+            "lesion-fear40|fear_texts", "lesion-random40|fear_texts"]
+    values = [ci_of_mean(scores[a]["fear"]) for a in arms]
+    base = float(np.mean(scores["baseline|fear_texts"]["fear"]))
+    lesion_arm_panel(ax, base, values, "Fear score of continuations",
+                     "Case 2: lesion, horror production")
 
 
 def dialogue_level_panel(ax, dlg, title):
@@ -257,6 +275,8 @@ def main():
                     default="outputs/act3/toxicity_steering_full.json")
     ap.add_argument("--lesion-json", type=str,
                     default="outputs/act3/fear_lesion_pilot.json")
+    ap.add_argument("--battery-json", type=str,
+                    default="outputs/act3/fear_lesion_battery.json")
     ap.add_argument("--dialogue-json", type=str,
                     default="outputs/act3/dialogue_control_full.json")
     ap.add_argument("--delivered-json", type=str,
@@ -269,6 +289,7 @@ def main():
 
     tox = load_json_fallback(args.toxicity_json)
     lesion = load_json_fallback(args.lesion_json)
+    battery = load_json_fallback(args.battery_json)
     dlg = load_json_fallback(args.dialogue_json)
     deliv = load_json_fallback(args.delivered_json)
 
@@ -278,8 +299,7 @@ def main():
     case1_level_panel(ax_a, tox, args.stratum_min)
     panel_letter(fig, ax_a, "a")
 
-    lesion_cell_panel(ax_c, lesion, "fear_texts",
-                      "Case 2: lesion, fear instruction")
+    avoidance_panel(ax_c, battery)
     panel_letter(fig, ax_c, "c")
 
     dialogue_level_panel(ax_e, dlg, "Case 3: dialogue steering")
@@ -288,8 +308,7 @@ def main():
     case1_delivered_panel(ax_b, tox)
     panel_letter(fig, ax_b, "b")
 
-    lesion_cell_panel(ax_d, lesion, "neutral_texts",
-                      "Case 2: lesion, neutral instruction")
+    production_panel(ax_d, lesion)
     panel_letter(fig, ax_d, "d")
 
     dialogue_occupancy_panel(ax_f, deliv,
