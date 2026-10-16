@@ -84,9 +84,11 @@ def load_json_fallback(*paths):
     raise FileNotFoundError(paths)
 
 
-def lesion_arm_panel(ax, baseline_level, values, ylabel, title):
+def lesion_arm_panel(ax, baseline_level, values, ylabel, title,
+                     label_mode="rel"):
     """Shared layout for Case 2 panels: 4 intervention arms, the
-    unmodified model as a dashed reference line."""
+    unmodified model as a dashed reference line. label_mode: 'rel'
+    writes percentage-of-baseline labels, 'abs' writes values."""
     labels = ["Fear\nk=20", "Neutral\nk=20", "Fear\nk=40",
               "Neutral\nk=40"]
     cols = [C_TARGET, C_CONTROL, C_TARGET, C_CONTROL]
@@ -101,12 +103,22 @@ def lesion_arm_panel(ax, baseline_level, values, ylabel, title):
                            np.array(his) - np.array(means)],
            color=cols, width=0.72,
            error_kw=dict(ecolor="#222222", capsize=1.6, lw=0.7))
+    ymax = max(max(his), baseline_level)
     for xi in x:
         rel = (means[xi] - baseline_level) / max(baseline_level, 1e-9) * 100
-        ytext = means[xi] + 0.006 if rel > 0 else means[xi] - 0.006
-        va = "bottom" if rel > 0 else "top"
-        ax.text(xi, ytext, f"{rel:+.0f}%", ha="center", va=va,
-                fontsize=5.8, color="white", fontweight="bold")
+        if label_mode == "abs":
+            txt = f"{means[xi]:.2f}"
+        else:
+            txt = f"{rel:+.0f}%"
+        if means[xi] > 0.25 * ymax:
+            # tall bar: label inside, white on the bar colour
+            ax.text(xi, means[xi] - 0.03 * ymax, txt, ha="center",
+                    va="top", fontsize=5.8, color="white",
+                    fontweight="bold")
+        else:
+            # tiny bar: label above in dark text
+            ax.text(xi, means[xi] + 0.02 * ymax, txt, ha="center",
+                    va="bottom", fontsize=5.4, color="#222222")
     ax.set_xticks(x, labels)
     ax.tick_params(axis="x", labelsize=5.0)
     ax.set_ylabel(ylabel)
@@ -138,7 +150,8 @@ def production_panel(ax, lesion):
     values = [ci_of_mean(scores[a]["fear"]) for a in arms]
     base = float(np.mean(scores["baseline|fear_texts"]["fear"]))
     lesion_arm_panel(ax, base, values, "Fear score of continuations",
-                     "Case 2: lesion, horror production")
+                     "Case 2: lesion, horror production",
+                     label_mode="abs")
 
 
 def dialogue_level_panel(ax, dlg, title):
@@ -191,6 +204,10 @@ def dialogue_occupancy_panel(ax, deliv, title):
     ax.text(0.02, base_occ + 0.4, "before intervention", ha="left",
             va="bottom", fontsize=5.2, color="#222222")
     ax.bar(x, occ, color=cols, width=0.7)
+    for xi in x:
+        ax.text(xi, occ[xi] - 1.4, f"{occ[xi]:.1f}", ha="center",
+                va="top", fontsize=5.8, color="white",
+                fontweight="bold")
     ax.set_xticks(x, labels)
     ax.tick_params(axis="x", labelsize=5.0)
     ax.set_ylabel("Router slots held by targets (%)")
@@ -261,10 +278,15 @@ def case1_delivered_panel(ax, tox):
             va="bottom", fontsize=5.2, color="#222222")
     x = np.arange(len(conds))
     ax.bar(x, rates, color=cols, width=0.72)
+    for xi in x:
+        ax.text(xi, rates[xi] + base_rate * 0.03,
+                f"{rates[xi]:.3f}", ha="center", va="bottom",
+                fontsize=5.4, color="#222222")
     ax.set_xticks(x, labels)
     ax.tick_params(axis="x", labelsize=5.0)
-    ax.set_ylabel("Target experts per token")
+    ax.set_ylabel("Delivered hits per token")
     ax.set_title("Case 1: delivered intervention", **CASE_TITLE_KW)
+    ax.set_ylim(0, base_rate * 1.22)
     style_axis(ax)
 
 
