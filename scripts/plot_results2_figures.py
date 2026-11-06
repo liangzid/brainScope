@@ -39,6 +39,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 from matplotlib.patches import Polygon, Rectangle
 from matplotlib.colors import Normalize
+from matplotlib.lines import Line2D
 
 
 # ── Config ───────────────────────────────────────────────────────────────
@@ -67,6 +68,7 @@ NARRATIVE_COLORS = [
     "#1b9e77", "#d95f02", "#7570b3", "#e7298a",
     "#66a61e", "#e6ab02", "#a6761d", "#666666",
 ]
+NARRATIVE_MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*"]
 
 TAXONOMY: dict[str, list[str]] = {
     "Social": ["social_presence", "social_hierarchy", "conflict", "cooperation", "ingroup_outgroup"],
@@ -439,8 +441,8 @@ def _plot_scatter_panel(
         y_vals = sub[human_dim].values + rng.uniform(-2.0, 2.0, size=len(sub))
         ax.scatter(
             x_vals, y_vals,
-            c=NARRATIVE_COLORS[i], s=30, edgecolors="white",
-            linewidth=0.4, zorder=3, alpha=0.70,
+            c=NARRATIVE_COLORS[i], s=42, marker=NARRATIVE_MARKERS[i],
+            edgecolors="white", linewidth=0.4, zorder=3, alpha=0.75,
         )
 
     mask = scatter_df[llm_dim].notna() & scatter_df[human_dim].notna()
@@ -448,8 +450,6 @@ def _plot_scatter_panel(
     slope, intercept = np.polyfit(x, y, 1)
     xs = np.linspace(x.min() - 5, x.max() + 5, 100)
     ax.plot(xs, slope * xs + intercept, color="#111111", linewidth=1.6, zorder=2)
-    ax.plot([0, 100], [0, 100], color="#999999", linewidth=0.8,
-            linestyle=(0, (5, 5)), alpha=0.7, zorder=1)
 
     row = corr_df[(corr_df["dimension"] == llm_dim) & (corr_df["target"] == human_dim)]
     partial_r = row["partial_r"].values[0]
@@ -482,15 +482,20 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
         (per_narrative_df["dimension"] == "social_presence")
         & (per_narrative_df["target"] == "mean_social")
     ]
-    narratives = sorted(sub["narrative"].unique())
+    narratives = sorted(
+        sub["narrative"].unique(),
+        key=lambda n: -float(sub.loc[sub["narrative"] == n, "r"].iloc[0]),
+    )
     y_positions = list(range(len(narratives), 0, -1))
 
     for i, nar in enumerate(narratives):
+        nar_idx = int(nar) - 1
         row = sub[sub["narrative"] == nar].iloc[0]
         r_val, lo, hi = row["r"], row["ci_lower"], row["ci_upper"]
         ax.errorbar(
             r_val, y_positions[i], xerr=[[r_val - lo], [hi - r_val]],
-            fmt="o", color=NARRATIVE_COLORS[i], capsize=3, markersize=7,
+            fmt="none", marker=NARRATIVE_MARKERS[nar_idx],
+            color=NARRATIVE_COLORS[nar_idx], capsize=3, markersize=6.5,
             elinewidth=1.5, markeredgewidth=0.7, markeredgecolor="white", zorder=3,
         )
         ax.text(
@@ -514,6 +519,10 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
         facecolor="#333333", edgecolor="#111111", linewidth=0.8, zorder=5,
     )
     ax.add_patch(diamond)
+    ax.text(
+        meta_r + 0.22, 0.16, f"summary $r$ = {meta_r:.3f}",
+        fontsize=7.5, color="#444444", va="center", ha="left",
+    )
 
     ax.axvline(0.8, color="#dddddd", linewidth=0.5, zorder=0)
     ax.axvline(0, color="#222222", linewidth=1.1, alpha=0.65, zorder=0)
@@ -526,7 +535,7 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
     ax.set_xlim(-0.60, 1.65)
     ax.set_ylim(-1.0, len(narratives) + 0.55)
     p_str = "$p$ < 0.001" if meta_p < 0.001 else f"$p$ = {meta_p:.4f}"
-    ax.set_title("Per-narrative agreement", fontsize=10.5, pad=6)
+    ax.set_title("Per-narrative agreement (n = 9 each)", fontsize=10.5, pad=6)
     ax.text(
         0.5, -0.24,
         f"meta $r$ = {meta_r:+.3f}, {p_str}",
@@ -540,7 +549,7 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
 def _plot_block_heatmap_panel(ax: plt.Axes, block_df: pd.DataFrame, corr_df: pd.DataFrame) -> None:
     """Plot the six-category block correlation matrix with a permutation p-value."""
     mat = block_df.loc[CATEGORY_ORDER, CATEGORY_ORDER].values
-    vmin, vmax = 0.22, 0.63
+    vmin, vmax = 0.20, 0.68
     norm = Normalize(vmin=vmin, vmax=vmax)
     im = ax.imshow(mat, cmap="Reds", norm=norm, aspect="auto")
 
@@ -625,12 +634,16 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     _plot_block_heatmap_panel(ax_c, data["block"], data["corr_matrix"])
 
     narrative_handles = [
-        Rectangle((0, 0), 1, 1, color=NARRATIVE_COLORS[i])
+        Line2D(
+            [0], [0], marker=NARRATIVE_MARKERS[i], color="none",
+            markerfacecolor=NARRATIVE_COLORS[i], markeredgecolor="white",
+            markeredgewidth=0.8, markersize=9, linestyle="none",
+        )
         for i in range(8)
     ]
     fig.legend(
         narrative_handles,
-        [f"Narrative {i + 1}" for i in range(8)],
+        [f"N. {i + 1}" for i in range(8)],
         loc="lower center", bbox_to_anchor=(0.5, -0.09),
         ncol=8, frameon=False, fontsize=8.5,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.2,

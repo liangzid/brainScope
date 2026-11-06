@@ -144,13 +144,12 @@ def build_neutral_control_set(sel_path: str | Path,
 
 
 def find_moe_gates(model: nn.Module) -> Dict[int, nn.Module]:
-    """Locate one ROUTER gate module per decoder layer (Qwen-style MoE).
+    """Locate one ROUTER module per decoder layer.
 
-    Guard: Qwen3.5 MoE layers contain both `mlp.gate` (the top-k router,
-    a Qwen3_5MoeTopKRouter module) and `mlp.shared_expert_gate` (a
-    Linear(hidden, 1)). The latter must be excluded; the router itself is
-    NOT an nn.Linear, so an isinstance(Linear) filter selects the WRONG
-    module (device-side index assert).
+    Prefer Qwen-style `*.gate` routers (excluding `shared_expert_gate`).
+    If none are found, fall back to gpt-oss-style `*.router` modules that
+    expose `(weight, hidden_dim, top_k)` (GptOssTopKRouter). Qwen path is
+    unchanged when gates exist.
     """
     gates: Dict[int, nn.Module] = {}
     for name, module in model.named_modules():
@@ -163,9 +162,27 @@ def find_moe_gates(model: nn.Module) -> Dict[int, nn.Module]:
         if layer in gates and gates[layer] is not module:
             raise RuntimeError(f"multiple router gates at layer {layer}")
         gates[layer] = module
-    if not gates:
-        raise RuntimeError("no MoE router gates found in the model")
-    return gates
+    if gates:
+        return gates
+
+    routers: Dict[int, nn.Module] = {}
+    for name, module in model.named_modules():
+        match = _LAYER_PATTERN.search(name)
+        if match is None:
+            continue
+        # Match trailing ".router" / "router" only (not router_logits etc.)
+        if not (name.endswith(".router") or name.endswith("router")):
+            continue
+        if not (hasattr(module, "weight") and hasattr(module, "top_k")
+                and hasattr(module, "hidden_dim")):
+            continue
+        layer = int(match.group(1))
+        if layer in routers and routers[layer] is not module:
+            raise RuntimeError(f"multiple routers at layer {layer}")
+        routers[layer] = module
+    if not routers:
+        raise RuntimeError("no MoE router gates/routers found in the model")
+    return routers
 
 
 class _BiasedTopKRouterForward:
@@ -212,6 +229,47 @@ class _BiasedTopKRouterForward:
         return self.hits / max(self.tokens_seen, 1)
 
 
+
+class _BiasedGptOssTopKRouterForward:
+    """Reimplements GptOssTopKRouter.forward with pre-TopK logit bias.
+
+    gpt-oss selects experts by top-k on *raw logits*, then softmaxes only the
+    selected values. Bias must land on logits before that top-k.
+    """
+
+    def __init__(self, router: nn.Module, expert_ids: torch.Tensor,
+                 beta: float):
+        self._orig = router.forward
+        self._weight = router.weight
+        self._bias = getattr(router, "bias", None)
+        self._hidden_dim = int(router.hidden_dim)
+        self._top_k = int(router.top_k)
+        self._ids = expert_ids
+        self._beta = beta
+        self.tokens_seen = 0
+        self.hits = 0
+
+    def __call__(self, hidden_states: torch.Tensor):
+        flat = hidden_states.reshape(-1, self._hidden_dim)
+        logits = torch.nn.functional.linear(flat, self._weight, self._bias)
+        if logits.shape[-1] <= int(self._ids.max()):
+            raise RuntimeError(
+                f"router logits have {logits.shape[-1]} entries but target "
+                f"expert id {int(self._ids.max())} requested")
+        logits[..., self._ids.to(logits.device)] += self._beta
+        top_value, top_indices = torch.topk(logits, self._top_k, dim=-1)
+        top_value = torch.nn.functional.softmax(
+            top_value, dim=-1, dtype=top_value.dtype)
+        self.tokens_seen += top_indices.shape[0]
+        self.hits += int((top_indices[..., None] == self._ids.to(
+            top_indices.device)).any(-1).sum())
+        return logits, top_value.to(logits.dtype), top_indices
+
+    @property
+    def hit_rate(self) -> float:
+        return self.hits / max(self.tokens_seen, 1)
+
+
 @contextmanager
 def install_logit_bias(model: nn.Module,
                        layer_map: Dict[int, List[int]],
@@ -236,7 +294,16 @@ def install_logit_bias(model: nn.Module,
                         f"router at layer {layer} lacks {attr!r}; the "
                         f"biased-forward replication does not apply")
             ids = torch.tensor(sorted(expert_ids), dtype=torch.long)
-            forward = _BiasedTopKRouterForward(router, ids, beta)
+            # gpt-oss: GptOssTopKRouter (class name / bias). Qwen unchanged.
+            cls_name = type(router).__name__
+            use_gptoss = (
+                "GptOss" in cls_name
+                or (hasattr(router, "bias") and cls_name.endswith("TopKRouter"))
+            )
+            if use_gptoss:
+                forward = _BiasedGptOssTopKRouterForward(router, ids, beta)
+            else:
+                forward = _BiasedTopKRouterForward(router, ids, beta)
             router.forward = forward            # type: ignore[method-assign]
             installed[layer] = forward
         yield installed

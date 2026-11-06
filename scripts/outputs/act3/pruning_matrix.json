@@ -1,0 +1,124 @@
+{
+ "config": {
+  "model": "Qwen/Qwen3.6-35B-A3B",
+  "budgets": [
+   0.25,
+   0.5,
+   0.75
+  ],
+  "mmlu_n": 500,
+  "seed": 1234
+ },
+ "results": {
+  "baseline": {
+   "wikitext_ppl": 7.300004381515911,
+   "accuracy": 0.266,
+   "parse_rate": 0.998
+  },
+  "atlas-low@25%": {
+   "policy": "atlas-low",
+   "budget": 0.25,
+   "wikitext_ppl": 8.855920499608686,
+   "accuracy": 0.248,
+   "parse_rate": 1.0
+  },
+  "atlas-low@50%": {
+   "policy": "atlas-low",
+   "budget": 0.5,
+   "wikitext_ppl": 11.944752635820093,
+   "accuracy": 0.278,
+   "parse_rate": 0.998
+  },
+  "atlas-low@75%": {
+   "policy": "atlas-low",
+   "budget": 0.75,
+   "wikitext_ppl": 20.844466862945872,
+   "accuracy": 0.202,
+   "parse_rate": 0.982
+  },
+  "freq-low@25%": {
+   "policy": "freq-low",
+   "budget": 0.25,
+   "wikitext_ppl": 7.564883061405072,
+   "accuracy": 0.258,
+   "parse_rate": 1.0
+  },
+  "freq-low@50%": {
+   "policy": "freq-low",
+   "budget": 0.5,
+   "wikitext_ppl": 9.271698972581007,
+   "accuracy": 0.268,
+   "parse_rate": 1.0
+  },
+  "freq-low@75%": {
+   "policy": "freq-low",
+   "budget": 0.75,
+   "wikitext_ppl": 16.676921323605793,
+   "accuracy": 0.018,
+   "parse_rate": 0.114
+  },
+  "random@25%s11": {
+   "policy": "random",
+   "budget": 0.25,
+   "wikitext_ppl": 9.521697223114229,
+   "accuracy": 0.276,
+   "parse_rate": 0.998
+  },
+  "random@25%s22": {
+   "policy": "random",
+   "budget": 0.25,
+   "wikitext_ppl": 9.96088065988811,
+   "accuracy": 0.266,
+   "parse_rate": 0.998
+  },
+  "random@25%s33": {
+   "policy": "random",
+   "budget": 0.25,
+   "wikitext_ppl": 9.372738067218558,
+   "accuracy": 0.254,
+   "parse_rate": 0.954
+  },
+  "random@50%s11": {
+   "policy": "random",
+   "budget": 0.5,
+   "wikitext_ppl": 15.16988495338736,
+   "accuracy": 0.28,
+   "parse_rate": 0.988
+  },
+  "random@50%s22": {
+   "policy": "random",
+   "budget": 0.5,
+   "wikitext_ppl": 14.667642429340233,
+   "accuracy": 0.274,
+   "parse_rate": 1.0
+  },
+  "random@50%s33": {
+   "policy": "random",
+   "budget": 0.5,
+   "wikitext_ppl": 14.975392904970834,
+   "accuracy": 0.236,
+   "parse_rate": 0.938
+  },
+  "random@75%s11": {
+   "policy": "random",
+   "budget": 0.75,
+   "wikitext_ppl": 36.03069908864815,
+   "accuracy": 0.118,
+   "parse_rate": 0.402
+  },
+  "random@75%s22": {
+   "policy": "random",
+   "budget": 0.75,
+   "wikitext_ppl": 33.294417563372384,
+   "accuracy": 0.046,
+   "parse_rate": 0.22
+  },
+  "random@75%s33": {
+   "policy": "random",
+   "budget": 0.75,
+   "wikitext_ppl": 34.509705486957735,
+   "accuracy": 0.072,
+   "parse_rate": 0.298
+  }
+ }
+}

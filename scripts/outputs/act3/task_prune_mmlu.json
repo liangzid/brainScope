@@ -1,0 +1,49 @@
+{
+ "config": {
+  "model": "Qwen/Qwen3.6-35B-A3B",
+  "mmlu_n": 250,
+  "seed": 1234,
+  "protocol": "thinking-512 greedy"
+ },
+ "results": {
+  "baseline": {
+   "accuracy": 0.624,
+   "parse_rate": 0.732
+  },
+  "prune-emotion": {
+   "accuracy": 0.58,
+   "parse_rate": 0.688,
+   "n_locations": 75
+  },
+  "prune-reasoning": {
+   "accuracy": 0.616,
+   "parse_rate": 0.768,
+   "n_locations": 37
+  },
+  "prune-random120": {
+   "accuracy": 0.568,
+   "parse_rate": 0.748,
+   "n_locations": 120
+  }
+ },
+ "samples": [
+  {
+   "subject": "high_school_european_history",
+   "gold": "C",
+   "picked": "C",
+   "text": "To determine the location of the events described in the passage, we can analyze the key historical figures and locations mentioned:\n\n1.  **Key Figures**: The passage mentions \"Cort\u00e9s\" (Hern\u00e1n Cort\u00e9s) and the author, Bernal D\u00edaz del Castillo. Hern\u00e1n Cort\u00e9s was a Spanish Conquistador who led the expedition that caused the fall of the Aztec Empire.\n2.  **Key Location**: The text explicitly mentions \"the gold in Mexico\" and the \"retreat from the city.\" This refers to the events surrounding the Spanish conquest of Tenochtitlan, the capital of the Aztec Empire.\n3.  **Historical Context**: The \"Night of Sorrows\" (Noche Triste) refers to the retreat of Cort\u00e9s and his men from Tenochtitlan in 1520. The division of gold and slaves described is part of the aftermath of the conquest of the Aztec capital.\n4.  **Modern-Day Country**: Tenochtitlan is located in present-day Mexico City. Therefore, the events took place in what is now Mexico.\n\nLet's evaluate the options:\n*   (A) Argentina: Not the site of Cort\u00e9s's major conquests.\n*   (B) South Africa: Not involved in the Spanish conquest of the Americas.\n*   (C) Mexico: This is where the Aztec Empire was located and where Cort\u00e9s conducted his campaigns.\n*   (D) Peru: This was the site of Francisco Pizarro's conquest of the Inca Empire, not Cort\u00e9s's.\n\nThe events described occurred in Mexico.\n\n(C)"
+  },
+  {
+   "subject": "electrical_engineering",
+   "gold": "D",
+   "picked": "D",
+   "text": "To determine which of the options is a digital device, we must understand the difference between analog and digital signals/devices.\n\n1.  **Analog Devices**: These operate with continuous signals that can take any value within a range. They are often used for controlling variables like speed, volume, or intensity smoothly.\n2.  **Digital Devices**: These operate with discrete signals, typically having two states: ON (1) or OFF (0). They do not provide a continuous range of values but rather switch between distinct states.\n\nLet's analyze each option:\n\n*   **(A) Regulator of a fan**: A traditional fan regulator (like a rotary knob) varies the resistance or voltage continuously to control the speed of the fan. This is an **analog** device because it provides a continuous range of speeds.\n*   **(B) Microphone**: A microphone converts sound waves (continuous pressure variations) into electrical signals (continuous voltage variations). This is an **analog** device.\n*   **(C) Resistance of a material**: Resistance is a physical property that varies continuously with factors like temperature, length, and cross-sectional area. It is not a device but a property, and it behaves in an **analog** manner.\n*   **(D) Light switch**: A standard light switch has two distinct states: ON (allowing current to flow) and OFF (stopping current flow). It does not dim the light or provide intermediate values; it simply switches between two discrete states. This fits the definition of a **digital** device (binary system).\n\nTherefore, the light switch is the digital device among the choices.\n\n(D)"
+  },
+  {
+   "subject": "professional_law",
+   "gold": "A",
+   "picked": null,
+   "text": "To determine the correct outcome of the motion to suppress the second statement, we must analyze the application of *Miranda v. Arizona* and the subsequent case law regarding custodial interrogation and waivers.\n\n**1. Analysis of the First Statement:**\nThe man was stopped on the street corner. The officer asked, \"Hey, I want to talk to you.\" The man responded that he was in a hurry. At this stage, the man was not in custody, and the interaction was likely considered a consensual encounter or a brief investigatory stop (Terry stop) that had not yet escalated to a formal arrest or custodial interrogation. The officer then asked, \"What were you doing at the liquor store last week?\" The man admitted to being there during the robbery.\n*   The trial court already granted the motion to suppress this first statement, ruling it a violation of *Miranda*. This implies the court found that the man was in custody or that the questioning constituted custodial interrogation without *Miranda* warnings. For the sake of this problem, we accept the trial court's ruling that the first statement was obtained in violation of *Miranda*.\n\n**2. Analysis of the Second Statement:**\nThe man was taken to police headquarters and booked. This confirms he was in custody. At this point, he was given *Miranda* warnings. He waived his rights and confessed to being an accessory.\n*   The key legal issue is whether the second confession is admissible despite the earlier *Miranda* violation.\n\n**3. Legal Principles:**\n*   **Fruit of the Poisonous Tree:** Generally, evidence derived from an illegal search or seizure is inadmissible. However, the Supreme Court has distinguished between the Fifth Amendment privilege against self-incrimination (which *Miranda* protects) and the Fourth Amendment exclusionary rule.\n*   **Oregon v. Elstad (1985):** In this landmark case, the Supreme Court held that a suspect who has once responded to unwarned yet uncoercive questioning is not thereby disabled from waiving his rights and confessing after he has been given the requisite *Miranda* warnings. The Court reasoned that *Miranda* violations are not constitutional violations in the same sense as Fourth Amendment violations; they are prophylactic safeguards. Therefore, the \"fruit of the poisonous tree\" doctrine does not automatically apply to subsequent confessions obtained after a valid waiver of *Miranda* rights, provided the waiver was knowing, voluntary, and intelligent"
+  }
+ ]
+}

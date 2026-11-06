@@ -58,23 +58,29 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--json", type=str,
                    default="outputs/act3/pruning_curves.json")
+    p.add_argument("--matrix-json", type=str,
+                   default="scripts/outputs/act3/pruning_matrix.json")
     p.add_argument("--out-prefix", type=str,
                    default="outputs/act3/fig_results3_pruning_curves")
     args = p.parse_args()
 
-    with open(args.json) as handle:
-        d = json.load(handle)
-    results = d["results"]
+    results = {}
+    for path in [args.json, args.matrix_json]:
+        with open(path) as handle:
+            results.update(json.load(handle)["results"])
     base = results["baseline"]
 
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(5.4, 2.15))
 
     for policy in ["ours", "freq", "random"]:
         st = STYLE[policy]
+        key_prefixes = {"ours": ("ours@", "atlas-low@"),
+                        "freq": ("freq-low@",),
+                        "random": ("random@",)}[policy]
         pts = sorted(((v["budget"] * 100, v["wikitext_ppl"],
                        v.get("accuracy"))
                       for k, v in results.items()
-                      if k.startswith(f"{policy}@")))
+                      if k.startswith(key_prefixes)))
         xs = [pt[0] for pt in pts]
         ax_a.plot(xs, [pt[1] for pt in pts], color=st["color"],
                   marker=st["marker"], ms=3.5, lw=1.1, label=st["label"])

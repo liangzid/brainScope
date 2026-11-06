@@ -1,0 +1,324 @@
+{
+ "config": {
+  "model": "Qwen/Qwen3.6-35B-A3B",
+  "budgets_pct": [
+   30.0,
+   35.0,
+   40.0,
+   45.0
+  ],
+  "mmlu_n": 500,
+  "seed": 1234
+ },
+ "results": {
+  "baseline": {
+   "wikitext_ppl": 7.300004381515911,
+   "accuracy": 0.266,
+   "parse_rate": 0.998
+  },
+  "ours@2.5%": {
+   "policy": "atlas-low",
+   "budget": 0.025,
+   "n_pruned": 256,
+   "wikitext_ppl": 7.387759224447651,
+   "accuracy": 0.266,
+   "parse_rate": 0.998
+  },
+  "ours@5%": {
+   "policy": "atlas-low",
+   "budget": 0.05,
+   "n_pruned": 512,
+   "wikitext_ppl": 7.463492290749987,
+   "accuracy": 0.254,
+   "parse_rate": 1.0
+  },
+  "ours@7.5%": {
+   "policy": "atlas-low",
+   "budget": 0.075,
+   "n_pruned": 768,
+   "wikitext_ppl": 7.587465060438906,
+   "accuracy": 0.262,
+   "parse_rate": 1.0
+  },
+  "ours@10%": {
+   "policy": "atlas-low",
+   "budget": 0.1,
+   "n_pruned": 1024,
+   "wikitext_ppl": 7.685372436591185,
+   "accuracy": 0.27,
+   "parse_rate": 1.0
+  },
+  "ours@12.5%": {
+   "policy": "atlas-low",
+   "budget": 0.125,
+   "n_pruned": 1280,
+   "wikitext_ppl": 7.807861746475509,
+   "accuracy": 0.266,
+   "parse_rate": 1.0
+  },
+  "ours@15%": {
+   "policy": "atlas-low",
+   "budget": 0.15,
+   "n_pruned": 1536,
+   "wikitext_ppl": 7.939933045024329,
+   "accuracy": 0.26,
+   "parse_rate": 1.0
+  },
+  "ours@17.5%": {
+   "policy": "atlas-low",
+   "budget": 0.175,
+   "n_pruned": 1792,
+   "wikitext_ppl": 8.165004622058534,
+   "accuracy": 0.266,
+   "parse_rate": 1.0
+  },
+  "ours@20%": {
+   "policy": "atlas-low",
+   "budget": 0.2,
+   "n_pruned": 2048,
+   "wikitext_ppl": 8.345505882291802,
+   "accuracy": 0.258,
+   "parse_rate": 1.0
+  },
+  "freq@2.5%": {
+   "policy": "freq-low",
+   "budget": 0.025,
+   "n_pruned": 256,
+   "wikitext_ppl": 7.3033309929125965,
+   "accuracy": 0.26,
+   "parse_rate": 0.998
+  },
+  "freq@5%": {
+   "policy": "freq-low",
+   "budget": 0.05,
+   "n_pruned": 512,
+   "wikitext_ppl": 7.318316353653421,
+   "accuracy": 0.256,
+   "parse_rate": 0.996
+  },
+  "freq@7.5%": {
+   "policy": "freq-low",
+   "budget": 0.075,
+   "n_pruned": 768,
+   "wikitext_ppl": 7.336421777601309,
+   "accuracy": 0.26,
+   "parse_rate": 0.998
+  },
+  "freq@10%": {
+   "policy": "freq-low",
+   "budget": 0.1,
+   "n_pruned": 1024,
+   "wikitext_ppl": 7.351312367763106,
+   "accuracy": 0.258,
+   "parse_rate": 0.998
+  },
+  "freq@12.5%": {
+   "policy": "freq-low",
+   "budget": 0.125,
+   "n_pruned": 1280,
+   "wikitext_ppl": 7.398607470454664,
+   "accuracy": 0.254,
+   "parse_rate": 0.99
+  },
+  "freq@15%": {
+   "policy": "freq-low",
+   "budget": 0.15,
+   "n_pruned": 1536,
+   "wikitext_ppl": 7.400931989317258,
+   "accuracy": 0.256,
+   "parse_rate": 0.992
+  },
+  "freq@17.5%": {
+   "policy": "freq-low",
+   "budget": 0.175,
+   "n_pruned": 1792,
+   "wikitext_ppl": 7.437380353086509,
+   "accuracy": 0.262,
+   "parse_rate": 0.998
+  },
+  "freq@20%": {
+   "policy": "freq-low",
+   "budget": 0.2,
+   "n_pruned": 2048,
+   "wikitext_ppl": 7.475514937121806,
+   "accuracy": 0.258,
+   "parse_rate": 1.0
+  },
+  "random@2.5%": {
+   "policy": null,
+   "budget": 0.025,
+   "n_pruned": 256,
+   "wikitext_ppl": 7.444443145637855,
+   "accuracy": 0.25,
+   "parse_rate": 0.996
+  },
+  "random@5%": {
+   "policy": null,
+   "budget": 0.05,
+   "n_pruned": 512,
+   "wikitext_ppl": 7.737781499787154,
+   "accuracy": 0.27,
+   "parse_rate": 1.0
+  },
+  "random@7.5%": {
+   "policy": null,
+   "budget": 0.075,
+   "n_pruned": 768,
+   "wikitext_ppl": 7.794676830964538,
+   "accuracy": 0.272,
+   "parse_rate": 1.0
+  },
+  "random@10%": {
+   "policy": null,
+   "budget": 0.1,
+   "n_pruned": 1024,
+   "wikitext_ppl": 8.072525144289028,
+   "accuracy": 0.256,
+   "parse_rate": 0.994
+  },
+  "random@12.5%": {
+   "policy": null,
+   "budget": 0.125,
+   "n_pruned": 1280,
+   "wikitext_ppl": 8.347859964704655,
+   "accuracy": 0.254,
+   "parse_rate": 0.99
+  },
+  "random@15%": {
+   "policy": null,
+   "budget": 0.15,
+   "n_pruned": 1536,
+   "wikitext_ppl": 8.573513641591052,
+   "accuracy": 0.246,
+   "parse_rate": 0.996
+  },
+  "random@17.5%": {
+   "policy": null,
+   "budget": 0.175,
+   "n_pruned": 1792,
+   "wikitext_ppl": 8.498854968850505,
+   "accuracy": 0.264,
+   "parse_rate": 0.992
+  },
+  "random@20%": {
+   "policy": null,
+   "budget": 0.2,
+   "n_pruned": 2048,
+   "wikitext_ppl": 9.423986293461066,
+   "accuracy": 0.24,
+   "parse_rate": 1.0
+  },
+  "random@20%s11": {
+   "policy": "random",
+   "budget": 0.2,
+   "seed": 11,
+   "wikitext_ppl": 9.021954913146608,
+   "accuracy": 0.274,
+   "parse_rate": 0.99
+  },
+  "random@20%s22": {
+   "policy": "random",
+   "budget": 0.2,
+   "seed": 22,
+   "wikitext_ppl": 9.335652276858712,
+   "accuracy": 0.274,
+   "parse_rate": 1.0
+  },
+  "ours@30%": {
+   "policy": "atlas-low",
+   "budget": 0.3,
+   "n_pruned": 3072,
+   "wikitext_ppl": 9.348414866858683,
+   "accuracy": 0.252,
+   "parse_rate": 0.996
+  },
+  "ours@35%": {
+   "policy": "atlas-low",
+   "budget": 0.35,
+   "n_pruned": 3584,
+   "wikitext_ppl": 9.496268431697407,
+   "accuracy": 0.26,
+   "parse_rate": 0.998
+  },
+  "ours@40%": {
+   "policy": "atlas-low",
+   "budget": 0.4,
+   "n_pruned": 4096,
+   "wikitext_ppl": 10.118837379238945,
+   "accuracy": 0.268,
+   "parse_rate": 0.992
+  },
+  "ours@45%": {
+   "policy": "atlas-low",
+   "budget": 0.45,
+   "n_pruned": 4608,
+   "wikitext_ppl": 10.741541393751335,
+   "accuracy": 0.264,
+   "parse_rate": 1.0
+  },
+  "freq@30%": {
+   "policy": "freq-low",
+   "budget": 0.3,
+   "n_pruned": 3072,
+   "wikitext_ppl": 7.75638719279338,
+   "accuracy": 0.254,
+   "parse_rate": 1.0
+  },
+  "freq@35%": {
+   "policy": "freq-low",
+   "budget": 0.35,
+   "n_pruned": 3584,
+   "wikitext_ppl": 8.005756089761364,
+   "accuracy": 0.254,
+   "parse_rate": 0.998
+  },
+  "freq@40%": {
+   "policy": "freq-low",
+   "budget": 0.4,
+   "n_pruned": 4096,
+   "wikitext_ppl": 8.30730914135976,
+   "accuracy": 0.27,
+   "parse_rate": 0.966
+  },
+  "freq@45%": {
+   "policy": "freq-low",
+   "budget": 0.45,
+   "n_pruned": 4608,
+   "wikitext_ppl": 8.680650630235322,
+   "accuracy": 0.244,
+   "parse_rate": 0.984
+  },
+  "random@30%": {
+   "policy": null,
+   "budget": 0.3,
+   "n_pruned": 3072,
+   "wikitext_ppl": 10.104772781669023,
+   "accuracy": 0.244,
+   "parse_rate": 0.908
+  },
+  "random@35%": {
+   "policy": null,
+   "budget": 0.35,
+   "n_pruned": 3584,
+   "wikitext_ppl": 11.520395558935585,
+   "accuracy": 0.256,
+   "parse_rate": 0.962
+  },
+  "random@40%": {
+   "policy": null,
+   "budget": 0.4,
+   "n_pruned": 4096,
+   "wikitext_ppl": 12.257701931835593,
+   "accuracy": 0.24,
+   "parse_rate": 1.0
+  },
+  "random@45%": {
+   "policy": null,
+   "budget": 0.45,
+   "n_pruned": 4608,
+   "wikitext_ppl": 13.471847604812213,
+   "accuracy": 0.128,
+   "parse_rate": 0.488
+  }
+ }
+}
