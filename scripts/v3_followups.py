@@ -84,6 +84,41 @@ def variance_gate(df: pd.DataFrame) -> None:
     print(f"  total gate failures across strata: {fail_total}")
 
 
+def protocol_consistency_audit(api_key: str, n_sample: int = 300, seed: int = 11) -> None:
+    """Re-annotate a sample of units whose scores may predate the final
+    gateway/protocol (direct-API + OR-thinking phases) and compare.
+
+    The v3 run mixed three phases before settling on OpenRouter with
+    reasoning disabled: direct api.deepseek.com (no thinking), OR with
+    hidden reasoning tokens, and OR with reasoning disabled. This audit
+    re-annotates a random sample under the final protocol and reports
+    per-system mean absolute score differences. If differences are
+    material, the affected systems get a full clean re-annotation.
+    """
+    from brainscope.benchmark.annotate_v3 import V3_DIR
+    manifest = pd.read_parquet(Path.home() / "data_brainScope/benchmark_full/manifest.parquet")
+    rng = np.random.default_rng(seed)
+    sample = manifest.sample(n_sample, random_state=seed)[["unit_id", "text"]]
+    audit_dir = V3_DIR.parent / "v3_audit"
+    for system in SYSTEMS:
+        run_system(system, sample, audit_dir, api_key, workers=12)
+    print("\n[protocol consistency audit, final protocol vs banked scores]")
+    for system in SYSTEMS:
+        fresh = pd.read_parquet(audit_dir / f"{system}.parquet").drop(
+            columns=["error"], errors="ignore")
+        banked = pd.read_parquet(V3_DIR / f"{system}.parquet").drop(
+            columns=["error"], errors="ignore")
+        merged = fresh.merge(banked, on="unit_id", suffixes=("_new", "_old"))
+        for dim in SYSTEMS[system]["dims"]:
+            pair = merged[[f"{dim}_new", f"{dim}_old"]].dropna()
+            if len(pair) < 30:
+                continue
+            mad = (pair[f"{dim}_new"] - pair[f"{dim}_old"]).abs().mean()
+            r = np.corrcoef(pair[f"{dim}_new"], pair[f"{dim}_old"])[0, 1]
+            flag = " <-- REVIEW" if (mad > 5 or r < 0.9) else ""
+            print(f"  {dim:26s} MAD={mad:5.2f} r={r:+.3f} n={len(pair)}{flag}")
+
+
 def main() -> None:
     api_key = os.environ.get("DEEPSEEK_API_KEY")
     if not api_key:
@@ -96,6 +131,8 @@ def main() -> None:
         if not strata.empty:
             strata.to_parquet(STRATA_OUT / "strata_v3_annotated.parquet")
             variance_gate(strata)
+    if "--audit" in sys.argv:
+        protocol_consistency_audit(api_key)
 
 
 if __name__ == "__main__":

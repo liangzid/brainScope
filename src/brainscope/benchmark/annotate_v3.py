@@ -32,8 +32,8 @@ from tqdm import tqdm
 
 from brainscope.benchmark.ontology_v3 import SYSTEMS, DIMENSIONS_V3, ALL_DIMS_V3, check_ontology
 
-DEEPSEEK_BASE = "https://api.deepseek.com"
-DEEPSEEK_MODEL = "deepseek-v4-flash"
+DEEPSEEK_BASE = os.environ.get("DEEPSEEK_BASE", "https://api.deepseek.com")
+DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-v4-flash")
 V3_DIR = Path.home() / "data_brainScope" / "benchmark_full" / "v3"
 SAVE_EVERY = 200
 
@@ -82,6 +82,12 @@ def _call_deepseek(prompt: str, api_key: str, max_retries: int = 4) -> dict[str,
         "response_format": {"type": "json_object"},
         "thinking": {"type": "disabled"},
     }
+    # REVIEW: on the OpenRouter gateway the DeepSeek-native 'thinking'
+    # field is ignored (model emits ~700 hidden reasoning tokens, 6x the
+    # latency and cost); OR's own 'reasoning' switch actually disables it.
+    # The direct api.deepseek.com rejects unknown fields, hence the guard.
+    if "openrouter" in DEEPSEEK_BASE:
+        payload["reasoning"] = {"enabled": False}
     for attempt in range(max_retries):
         try:
             resp = requests.post(f"{DEEPSEEK_BASE}/v1/chat/completions",
