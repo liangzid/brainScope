@@ -122,7 +122,9 @@ def run_system(system: str, units: pd.DataFrame, out_dir: Path,
     if out_path.exists():
         prev = pd.read_parquet(out_path)
         rows = prev.to_dict("records")
-        done = {r["unit_id"] for r in rows if r.get(dims[0]) is not None}
+        # NOTE: parquet round-trips missing scores as NaN, not None, so a
+        # plain `is not None` test silently counts gap rows as done.
+        done = {r["unit_id"] for r in rows if pd.notna(r.get(dims[0]))}
 
     todo = units[~units["unit_id"].isin(done)]
     if limit:

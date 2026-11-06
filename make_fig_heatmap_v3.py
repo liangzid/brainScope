@@ -23,6 +23,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.cm import tab20
+from matplotlib.colors import to_hex
 from scipy.cluster.hierarchy import linkage, dendrogram
 from scipy.spatial.distance import squareform
 
@@ -35,7 +36,7 @@ FIG_DIR = Path.home() / "paper_brainScope" / "paper" / "figures"
 
 CLUSTER_ORDER = list(CLUSTERS)
 SYSTEM_ORDER = [s for c in CLUSTER_ORDER for s in SYSTEMS if SYSTEMS[s]["cluster"] == c]
-SYS_COLORS = {s: tab20(i % 20) for i, s in enumerate(SYSTEM_ORDER)}
+SYS_COLORS = {s: to_hex(tab20(i % 20)) for i, s in enumerate(SYSTEM_ORDER)}
 plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["Liberation Serif", "DejaVu Serif", "Times New Roman"],
@@ -100,42 +101,53 @@ def _get_leaves(Z, node, n_leaves):
     return _get_leaves(Z, int(Z[idx, 0]), n_leaves) + _get_leaves(Z, int(Z[idx, 1]), n_leaves)
 
 
-def draw_panel(fig, rect_dendro, rect_heat, R, title, label_fs=6.5):
+def draw_panel(fig, rect_dendro, rect_heat, R):
+    """One heatmap panel: dendrogram strip + matrix with system colour
+    strips (68 per-dimension tick labels are illegible at page scale, so
+    system identity is carried by the strips, dendrogram, and legend)."""
     dist = 1 - np.abs(R)
     np.fill_diagonal(dist, 0)
     Z = linkage(squareform(dist, checks=False), method="ward")
     order = _get_leaves(Z, int(Z[-1, 0]), len(R)) + _get_leaves(Z, int(Z[-1, 1]), len(R))
     dims = [ALL_DIMS_V3[i] for i in order]
     mat = R[np.ix_(order, order)]
-    labels = [d.replace("_", " ") for d in dims]
     colors = [SYS_COLORS[SYSTEM_OF_DIM[d]] for d in dims]
     n = len(dims)
     leaf_sys = [SYSTEM_OF_DIM[d] for d in dims]
 
     ax_d = fig.add_axes(rect_dendro)
+
+    def _link_color(link_id):
+        """Colour a dendrogram link by majority system of its leaves."""
+        leaves = _get_leaves(Z, int(link_id), n)
+        cats = [leaf_sys[i] for i in leaves if i < n]
+        if not cats:
+            return "#cccccc"
+        cat, cnt = Counter(cats).most_common(1)[0]
+        return SYS_COLORS.get(cat, "#888888") if cnt / len(cats) >= 0.6 else "#cccccc"
+
     dendrogram(Z, ax=ax_d, orientation="top", no_labels=True,
-               above_threshold_color="#dddddd",
-               link_color_func=lambda k: SYS_COLORS.get(
-                   Counter([leaf_sys[i] for i in _get_leaves(Z, k, n)
-                            if i < n]).most_common(1)[0][0], "#888888")
-               if Counter([leaf_sys[i] for i in _get_leaves(Z, k, n) if i < n]) and
-               Counter([leaf_sys[i] for i in _get_leaves(Z, k, n) if i < n]).most_common(1)[0][1]
-               / max(1, len(_get_leaves(Z, k, n))) >= 0.6 else "#cccccc")
+               above_threshold_color="#dddddd", link_color_func=_link_color)
     ax_d.spines[["top", "right", "bottom"]].set_visible(False)
     ax_d.set_ylabel("Ward distance\n(1 $-$ |r|)", fontsize=6.5, color="#555555")
     ax_d.tick_params(axis="y", labelsize=5.5, colors="#888888", length=2)
 
     ax_h = fig.add_axes(rect_heat)
     im = ax_h.imshow(mat, cmap="RdBu_r", vmin=-0.9, vmax=0.9, aspect="auto")
-    ax_h.set_xticks(range(n))
-    ax_h.set_xticklabels(labels, rotation=90, fontsize=label_fs)
-    ax_h.set_yticks(range(n))
-    ax_h.set_yticklabels(labels, fontsize=label_fs)
-    for ticks, cols in ((ax_h.get_xticklabels(), colors), (ax_h.get_yticklabels(), colors)):
-        for t, c in zip(ticks, cols):
-            t.set_color(c)
-    ax_h.set_title(title, fontsize=12, pad=8)
+    # System colour strips along both axes instead of 68 tick labels
+    for i, c in enumerate(colors):
+        ax_h.add_patch(plt.Rectangle((-1.9, i - 0.5), 0.9, 1.0, color=c, clip_on=False))
+        ax_h.add_patch(plt.Rectangle((i - 0.5, n - 0.1), 1.0, 0.9, color=c, clip_on=False))
+    ax_h.set_xlim(-2.2, n - 0.5)
+    ax_h.set_ylim(n + 1.1, -2.2)
+    ax_h.set_xticks([])
+    ax_h.set_yticks([])
     return im
+
+
+def _panel_title(fig, x: float, y: float, title: str) -> None:
+    """Left-aligned panel title on its own line, clear of the dendrogram."""
+    fig.text(x, y, title, ha="left", va="bottom", fontsize=13)
 
 
 def main() -> None:
@@ -161,16 +173,18 @@ def main() -> None:
             obs, p = perm_test(R, g)
             print(f"  perm[{tag} {name}]: gap={obs:.3f} p={p:.4f}")
 
-    fig = plt.figure(figsize=(13.5, 21))
-    draw_panel(fig, [0.19, 0.925, 0.645, 0.028], [0.545, 0.505, 0.645, 0.415],
-               R_raw, "a  Raw correlations")
-    im = draw_panel(fig, [0.19, 0.475, 0.645, 0.028], [0.095, 0.055, 0.645, 0.415],
-                    R_par, "b  Level-removed partial correlations")
+    fig = plt.figure(figsize=(11, 19.5))
+    # Vertical budget: 3-row legend ~0.95-1.00, each panel = title line +
+    # dendrogram strip + matrix, stacked with explicit gaps.
+    _panel_title(fig, 0.115, 0.930, "a  Raw correlations")
+    draw_panel(fig, [0.115, 0.895, 0.72, 0.030], [0.115, 0.510, 0.72, 0.385], R_raw)
+    _panel_title(fig, 0.115, 0.460, "b  Level-removed partial correlations")
+    im = draw_panel(fig, [0.115, 0.425, 0.72, 0.030], [0.115, 0.040, 0.72, 0.385], R_par)
     handles = [plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=SYS_COLORS[s],
-                          markersize=7, label=s) for s in SYSTEM_ORDER]
+                          markersize=8, label=s) for s in SYSTEM_ORDER]
     fig.legend(handles=handles, loc="upper center", fontsize=8, framealpha=0.9,
-               ncol=5, bbox_to_anchor=(0.53, 0.995), columnspacing=0.9, handletextpad=0.4)
-    cbar_ax = fig.add_axes([0.865, 0.055, 0.012, 0.865])
+               ncol=5, bbox_to_anchor=(0.5, 1.000), columnspacing=1.0, handletextpad=0.4)
+    cbar_ax = fig.add_axes([0.875, 0.040, 0.014, 0.885])
     cbar = fig.colorbar(im, cax=cbar_ax)
     cbar.set_label("Pearson r", fontsize=10)
     cbar.ax.tick_params(labelsize=8)
