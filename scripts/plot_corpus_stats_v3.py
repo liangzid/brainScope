@@ -63,6 +63,15 @@ SYSTEM_SHORT = {
     "threat_suspense": "Threat/suspense", "safety_content": "Safety content",
     "reasoning": "Reasoning", "knowledge_worldmodel": "Knowledge/world model",
 }
+# Short forms for the panel-c group headers (full names are wider than
+# narrow dimension groups and collide when printed horizontally)
+SYSTEM_ABBREV = {
+    "temporal": "Temp", "physical_embodiment": "Phys", "motivation_agency": "Mot",
+    "social": "Soc", "tom": "ToM", "emotion": "Emot", "moral": "Mor",
+    "perspective": "Persp", "narrative_form": "Narr", "style": "Style",
+    "creativity": "Crea", "threat_suspense": "Threat", "safety_content": "Safety",
+    "reasoning": "Reason", "knowledge_worldmodel": "Know",
+}
 LEFT_SYSTEMS = ["temporal", "physical_embodiment", "motivation_agency",
                 "social", "tom", "emotion", "moral"]
 RIGHT_SYSTEMS = ["perspective", "narrative_form", "style", "creativity",
@@ -87,50 +96,69 @@ def percentile_dominant_shares(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def draw_system_profile(ax: plt.Axes, df: pd.DataFrame,
+                        systems: list[str]) -> None:
+    """Panel b: per-system mean score with mean within-dimension SD."""
+    means, sds, colors = [], [], []
+    for system in systems:
+        spec = SYSTEMS[system]
+        means.append(df[spec["dims"]].mean().mean())
+        sds.append(df[spec["dims"]].std().mean())
+        colors.append(CLUSTER_COLORS[spec["cluster"]])
+    xs = np.arange(len(systems))
+    ax.bar(xs, means, yerr=sds, width=0.62, color=colors,
+           error_kw={"ecolor": "#555555", "elinewidth": 0.7, "capsize": 1.4})
+    ax.set_xticks(xs)
+    ax.set_xticklabels([SYSTEM_SHORT[s] for s in systems],
+                       rotation=60, ha="right", fontsize=5.0)
+    ax.set_ylabel("Mean score (mean within-dimension SD)", fontsize=6.0)
+    ax.tick_params(axis="y", labelsize=5.5)
+    ax.set_ylim(0, 78)
+    ax.yaxis.grid(True, color="#dddddd", linewidth=0.4, linestyle="--")
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+
+
 def draw_dim_bars(ax: plt.Axes, share_df: pd.DataFrame,
                   systems: list[str]) -> None:
-    """Single full-width horizontal bar panel: one row per dimension,
-    bold system-name header rows, alternating light bands per system."""
-    row_labels: list[str] = []
-    ys: list[float] = []
-    header_ys: list[float] = []
-    band_spans: list[tuple[float, float]] = []
-    y = 0.0
+    """Panel c: VERTICAL share bars, one column per dimension, grouped by
+    system with alternating light bands and bold system names above each
+    group (per-dimension labels rotated beneath)."""
+    x = 0.0
+    positions, heights, colors, dim_labels = [], [], [], []
+    groups: list[tuple[str, float, float]] = []
     for system in systems:
         g = share_df[share_df["system"] == system]
-        group_top = y + 0.5
-        y -= 1.0  # bold system header row
-        row_labels.append(SYSTEM_SHORT[system])
-        ys.append(y)
-        header_ys.append(y)
+        start = x
         for _, r in g.iterrows():
-            y -= 1.0
-            row_labels.append(r["dimension"].replace("_", " "))
-            ys.append(y)
-            ax.barh(y, r["share"] * 100, height=0.72,
-                    color=CLUSTER_COLORS[r["cluster"]], edgecolor="none")
-        band_spans.append((y - 0.5, group_top))
-        y -= 0.55  # breathing room between systems
-    n_rows = -y
-    ax.set_ylim(-n_rows + 0.4, 0.6)
-    ax.set_yticks(ys)
-    ax.set_yticklabels(row_labels, fontsize=5.0)
-    for t in ax.get_yticklabels():
-        if t.get_text() in SYSTEM_SHORT.values():
-            t.set_fontweight("bold")
-            t.set_fontsize(5.3)
-            t.set_color("#333333")
-    for (y0, y1), shade in zip(band_spans,
-                                ["#f6f6f6", "none"] * 8):
-        if shade != "none":
-            ax.axhspan(y0, y1, color=shade, zorder=0)
-    ax.set_xlim(0, max(30, share_df["share"].max() * 100 * 1.12))
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.tick_params(axis="y", length=0, pad=1.5)
-    ax.tick_params(axis="x", labelsize=5.5)
-    ax.xaxis.grid(True, color="#dddddd", linewidth=0.4, linestyle="--")
+            positions.append(x)
+            heights.append(r["share"] * 100)
+            colors.append(CLUSTER_COLORS[r["cluster"]])
+            dim_labels.append(r["dimension"].replace("_", " "))
+            x += 1.0
+        groups.append((system, start, x - 1.0))
+        x += 1.3  # gap between systems
+    ax.bar(positions, heights, width=0.78, color=colors, edgecolor="none")
+    top = max(heights) * 1.30
+    ax.set_ylim(0, top)
+    for i, (system, x0, x1) in enumerate(groups):
+        if i % 2 == 0:
+            ax.axvspan(x0 - 0.6, x1 + 0.6, color="#f6f6f6", zorder=0)
+        # Stagger the short group headers on two levels so adjacent
+        # names can never run together over narrow groups
+        level = top * 0.97 if i % 2 == 0 else top * 0.86
+        ax.text((x0 + x1) / 2, level, SYSTEM_ABBREV[system],
+                ha="center", va="top", fontsize=5.2, fontweight="bold",
+                color="#333333")
+    ax.set_xticks(positions)
+    ax.set_xticklabels(dim_labels, rotation=90, fontsize=4.6)
+    ax.tick_params(axis="x", length=0, pad=1.0)
+    ax.tick_params(axis="y", labelsize=5.5)
+    ax.set_xlim(-1.0, x - 0.7)
+    ax.yaxis.grid(True, color="#dddddd", linewidth=0.4, linestyle="--")
     ax.set_axisbelow(True)
-    ax.xaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
+    ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
+    ax.spines[["top", "right"]].set_visible(False)
 
 
 def main() -> None:
@@ -141,64 +169,52 @@ def main() -> None:
     counts = [int((src == s).sum()) for s in order]
 
     shares = percentile_dominant_shares(df)
+    all_systems = LEFT_SYSTEMS + RIGHT_SYSTEMS
 
-    fig = plt.figure(figsize=(7.0, 8.6))
-    outer = fig.add_gridspec(2, 1, height_ratios=[0.62, 2.85], hspace=0.30)
-    top = outer[0].subgridspec(1, 2, width_ratios=[1.12, 1.4], wspace=0.25)
+    fig = plt.figure(figsize=(7.0, 6.6))
+    outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.45], hspace=0.42)
+    top = outer[0].subgridspec(1, 2, width_ratios=[1.0, 1.55], wspace=0.30)
     bottom = outer[1].subgridspec(1, 1)
 
-    # Panel a: source donut
+    # Panel a: source donut + corpus-scale key (texts unchanged by the
+    # v3 re-annotation, so the composition numbers carry over and the
+    # word statistics are annotated here instead of a dead histogram)
     ax = fig.add_subplot(top[0, 0])
     _mini_donut(ax, (0.0, 0.02), 0.85, counts,
                 [SOURCE_COLORS[s] for s in order], order,
                 "9,388", "units", fontsize=6.5)
     ax.set_aspect("equal", adjustable="datalim")
     ax.set_xlim(-1.55, 1.55)
-    ax.set_ylim(-1.30, 1.40)
+    ax.set_ylim(-1.75, 1.40)
     ax.set_autoscale_on(False)
-
-    # Panel b: word-count distribution
-    ax = fig.add_subplot(top[0, 1])
-    bins = np.linspace(500, 2000, 41)
-    for s in order:
-        ax.hist(df.loc[src == s, "word_count"], bins=bins, density=True,
-                histtype="stepfilled", alpha=0.5, color=SOURCE_COLORS[s],
-                edgecolor="white", linewidth=0.4)
     mean_words = float(df["word_count"].mean())
-    ax.set_ylim(0, ax.get_ylim()[1] * 1.24)
-    ax.axvline(mean_words, color="#333333", linewidth=1.2, linestyle="--", zorder=4)
-    ax.text(0.5, 1.01, f"mean = {mean_words:,.0f}", transform=ax.transAxes,
-            ha="center", va="bottom", fontsize=7.5, color="#222222", fontweight="bold")
-    ax.set_xlabel("Words per unit", fontsize=6.5, labelpad=4)
-    ax.set_ylabel("Density", fontsize=6.5)
-    ax.set_xlim(480, 2040)
-    ax.set_xticks([500, 1000, 1500, 2000])
-    ax.tick_params(labelsize=6.0)
-    ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"{x:.3f}"))
-    handles = [Rectangle((0, 0), 1, 1, color=SOURCE_COLORS[s]) for s in order]
-    ax.legend(handles, order, loc="upper left", bbox_to_anchor=(0.02, 0.98),
-              frameon=False, fontsize=5.5, handlelength=1.0, handletextpad=0.4)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
+    sd_words = float(df["word_count"].std())
+    ax.text(0.0, -1.48, "68 dimensions, 15 systems, 5 clusters",
+            ha="center", va="center", fontsize=5.8, color="#333333")
+    ax.text(0.0, -1.66, f"{mean_words:,.0f} ± {sd_words:.0f} words per unit",
+            ha="center", va="center", fontsize=5.8, color="#333333")
 
-    # Panel c: dominant shares, all 68 dims in one full-width bar panel
-    all_systems = LEFT_SYSTEMS + RIGHT_SYSTEMS
+    # Panel b: per-system annotation profile (v3 statistics)
+    ax_b = fig.add_subplot(top[0, 1])
+    draw_system_profile(ax_b, df, all_systems)
+
+    # Panel c: dominant shares, vertical bars
     ax_c = fig.add_subplot(bottom[0])
     draw_dim_bars(ax_c, shares, all_systems)
 
-    fig.text(0.5, 0.068, "Share of dominant assignments within system "
+    fig.text(0.5, 0.055, "Share of dominant assignments within system "
                          "(corpus-percentile argmax)", ha="center", fontsize=6.5)
     cluster_handles = [Rectangle((0, 0), 1, 1, color=c) for c in CLUSTER_COLORS.values()]
     fig.legend(cluster_handles, list(CLUSTER_LABELS.values()), loc="lower center",
-               bbox_to_anchor=(0.5, 0.005), ncol=5, frameon=False, fontsize=6.4,
+               bbox_to_anchor=(0.5, 0.012), ncol=5, frameon=False, fontsize=6.4,
                handlelength=1.0, handletextpad=0.4, columnspacing=0.8)
 
-    fig.subplots_adjust(left=0.155, right=0.965, top=0.95, bottom=0.095)
-    fig.text(0.022, fig.axes[0].get_position().y1 + 0.012, "a",
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.95, bottom=0.235)
+    fig.text(0.012, fig.axes[0].get_position().y1 + 0.012, "a",
              ha="left", va="bottom", fontsize=10, fontweight="bold")
-    fig.text(0.56, fig.axes[1].get_position().y1 + 0.012, "b",
+    fig.text(0.40, fig.axes[1].get_position().y1 + 0.012, "b",
              ha="left", va="bottom", fontsize=10, fontweight="bold")
-    fig.text(0.022, fig.axes[2].get_position().y1 + 0.010, "c",
+    fig.text(0.012, fig.axes[2].get_position().y1 + 0.010, "c",
              ha="left", va="bottom", fontsize=10, fontweight="bold")
 
     out = FIG_DIR / "fig_2a_corpus_stats_v3.pdf"
