@@ -87,48 +87,49 @@ def percentile_dominant_shares(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def draw_dim_bars(ax: plt.Axes, share_df: pd.DataFrame, systems: list[str],
-                  mirror: bool, fig_height_in: float) -> None:
-    """Horizontal share bars, one row per dim, grouped by system headers."""
+def draw_dim_bars(ax: plt.Axes, share_df: pd.DataFrame,
+                  systems: list[str]) -> None:
+    """Single full-width horizontal bar panel: one row per dimension,
+    bold system-name header rows, alternating light bands per system."""
     row_labels: list[str] = []
     ys: list[float] = []
+    header_ys: list[float] = []
+    band_spans: list[tuple[float, float]] = []
     y = 0.0
     for system in systems:
         g = share_df[share_df["system"] == system]
-        # one header row per system + one bar row per child dimension
-        y -= 1.0
+        group_top = y + 0.5
+        y -= 1.0  # bold system header row
         row_labels.append(SYSTEM_SHORT[system])
         ys.append(y)
-        header_y = y
+        header_ys.append(y)
         for _, r in g.iterrows():
             y -= 1.0
             row_labels.append(r["dimension"].replace("_", " "))
             ys.append(y)
             ax.barh(y, r["share"] * 100, height=0.72,
                     color=CLUSTER_COLORS[r["cluster"]], edgecolor="none")
-        ax.text(-0.4 if not mirror else 0.4,
-                header_y, "", fontsize=1)  # anchor no-op, keeps limits sane
+        band_spans.append((y - 0.5, group_top))
+        y -= 0.55  # breathing room between systems
     n_rows = -y
     ax.set_ylim(-n_rows + 0.4, 0.6)
-    step = max(1, int(n_rows // (fig_height_in * 14)))
     ax.set_yticks(ys)
     ax.set_yticklabels(row_labels, fontsize=5.0)
-    for tick, label in zip(ys, row_labels):
-        if label in SYSTEM_SHORT.values():
-            for t in ax.get_yticklabels():
-                if t.get_text() == label:
-                    t.set_fontweight("bold")
-                    t.set_fontsize(5.2)
-    if mirror:
-        ax.yaxis.tick_right()
-        ax.yaxis.set_label_position("right")
-        ax.spines["left"].set_visible(False)
-        ax.spines["right"].set_visible(True)
-    else:
-        ax.spines["right"].set_visible(False)
-    ax.spines["top"].set_visible(False)
+    for t in ax.get_yticklabels():
+        if t.get_text() in SYSTEM_SHORT.values():
+            t.set_fontweight("bold")
+            t.set_fontsize(5.3)
+            t.set_color("#333333")
+    for (y0, y1), shade in zip(band_spans,
+                                ["#f6f6f6", "none"] * 8):
+        if shade != "none":
+            ax.axhspan(y0, y1, color=shade, zorder=0)
+    ax.set_xlim(0, max(30, share_df["share"].max() * 100 * 1.12))
+    ax.spines[["top", "right"]].set_visible(False)
     ax.tick_params(axis="y", length=0, pad=1.5)
     ax.tick_params(axis="x", labelsize=5.5)
+    ax.xaxis.grid(True, color="#dddddd", linewidth=0.4, linestyle="--")
+    ax.set_axisbelow(True)
     ax.xaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
 
 
@@ -141,10 +142,10 @@ def main() -> None:
 
     shares = percentile_dominant_shares(df)
 
-    fig = plt.figure(figsize=(5.4, 7.6))
-    outer = fig.add_gridspec(2, 1, height_ratios=[0.72, 2.6], hspace=0.32)
-    top = outer[0].subgridspec(1, 2, width_ratios=[1.12, 1.0], wspace=0.25)
-    bottom = outer[1].subgridspec(1, 2, width_ratios=[1.0, 1.0], wspace=1.9)
+    fig = plt.figure(figsize=(7.0, 8.6))
+    outer = fig.add_gridspec(2, 1, height_ratios=[0.62, 2.85], hspace=0.30)
+    top = outer[0].subgridspec(1, 2, width_ratios=[1.12, 1.4], wspace=0.25)
+    bottom = outer[1].subgridspec(1, 1)
 
     # Panel a: source donut
     ax = fig.add_subplot(top[0, 0])
@@ -180,29 +181,24 @@ def main() -> None:
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    # Panel c: dominant shares, 68 dims in two mirrored panels
-    ax_c1 = fig.add_subplot(bottom[0, 0])
-    ax_c2 = fig.add_subplot(bottom[0, 1])
-    draw_dim_bars(ax_c1, shares, LEFT_SYSTEMS, mirror=True, fig_height_in=4.9)
-    draw_dim_bars(ax_c2, shares, RIGHT_SYSTEMS, mirror=False, fig_height_in=4.9)
-    ax_c1.set_title("Situation + social-affective systems", fontsize=7.0,
-                    fontweight="bold", pad=6)
-    ax_c2.set_title("Discourse, threat and epistemic systems", fontsize=7.0,
-                    fontweight="bold", pad=6)
+    # Panel c: dominant shares, all 68 dims in one full-width bar panel
+    all_systems = LEFT_SYSTEMS + RIGHT_SYSTEMS
+    ax_c = fig.add_subplot(bottom[0])
+    draw_dim_bars(ax_c, shares, all_systems)
 
-    fig.text(0.5, 0.075, "Share of dominant assignments within system "
+    fig.text(0.5, 0.068, "Share of dominant assignments within system "
                          "(corpus-percentile argmax)", ha="center", fontsize=6.5)
     cluster_handles = [Rectangle((0, 0), 1, 1, color=c) for c in CLUSTER_COLORS.values()]
     fig.legend(cluster_handles, list(CLUSTER_LABELS.values()), loc="lower center",
-               bbox_to_anchor=(0.5, 0.008), ncol=3, frameon=False, fontsize=6.2,
+               bbox_to_anchor=(0.5, 0.005), ncol=5, frameon=False, fontsize=6.4,
                handlelength=1.0, handletextpad=0.4, columnspacing=0.8)
 
-    fig.subplots_adjust(left=0.20, right=0.80, top=0.95, bottom=0.115)
-    fig.text(0.03, fig.axes[0].get_position().y1 + 0.012, "a",
+    fig.subplots_adjust(left=0.155, right=0.965, top=0.95, bottom=0.095)
+    fig.text(0.022, fig.axes[0].get_position().y1 + 0.012, "a",
              ha="left", va="bottom", fontsize=10, fontweight="bold")
-    fig.text(0.565, fig.axes[1].get_position().y1 + 0.012, "b",
+    fig.text(0.56, fig.axes[1].get_position().y1 + 0.012, "b",
              ha="left", va="bottom", fontsize=10, fontweight="bold")
-    fig.text(0.03, fig.axes[2].get_position().y1 + 0.010, "c",
+    fig.text(0.022, fig.axes[2].get_position().y1 + 0.010, "c",
              ha="left", va="bottom", fontsize=10, fontweight="bold")
 
     out = FIG_DIR / "fig_2a_corpus_stats_v3.pdf"
