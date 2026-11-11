@@ -50,8 +50,8 @@ from brainscope.benchmark.quality import dedup_by_hash, filter_language
 OUT_DIR = Path.home() / "data_brainScope" / "benchmark_reasoning"
 GROUP_TARGET = 900          # words per packed problem unit
 GROUP_MIN, GROUP_MAX = 500, 2000
-PILOT_UNITS = {"gsm8k": 120, "math": 80, "logiqa": 100,
-               "gut-logic": 100, "gut-science": 100}
+PILOT_UNITS = {"gsm8k": 500, "math": 400, "logiqa": 400,
+               "gut-logic": 250, "gut-science": 300}
 
 GSM8K_URL = ("https://raw.githubusercontent.com/openai/grade-school-math/"
              "master/grade_school_math/data/train.jsonl")
@@ -162,7 +162,7 @@ def harvest_gutenberg_register(register: str) -> list[dict]:
     used = set()
     downloaded = 0
     for _, row in hits.iterrows():
-        if downloaded >= 8:
+        if downloaded >= 15:
             break
         eid = int(row["Text#"])
         if eid in used:
