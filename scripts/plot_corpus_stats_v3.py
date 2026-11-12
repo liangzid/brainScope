@@ -163,7 +163,7 @@ def draw_source_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
     counts = texts.groupby("src").size().sort_values(ascending=False)
     total = int(counts.sum())
 
-    wedges, _ = ax.pie(counts.values, radius=0.78, center=(0.28, 0.0),
+    wedges, _ = ax.pie(counts.values, radius=0.92, center=(0.30, 0.0),
                        colors=[SOURCE_FILL[s] for s in counts.index],
                        startangle=90, counterclock=False,
                        wedgeprops=dict(width=0.34, edgecolor="white",
@@ -177,29 +177,29 @@ def draw_source_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
         frac = n / total
         if frac >= 0.20:
             pct = f"{frac*100:.0f}%"
-            ax.text(0.28 + 0.60 * np.cos(mid), 0.60 * np.sin(mid),
+            ax.text(0.30 + 0.70 * np.cos(mid), 0.70 * np.sin(mid),
                     f"{display[src]}\n{pct}", ha="center", va="center",
-                    fontsize=5.4, color="white", fontweight="bold",
+                    fontsize=5.9, color="white", fontweight="bold",
                     linespacing=1.1)
         else:
             pct = f"{frac*100:.0f}%" if frac >= 0.02 else f"{frac*100:.1f}%"
             small_entries.append({"name": display[src], "pct": pct,
-                                  "edge": (0.28 + 0.78 * np.cos(mid),
-                                           0.78 * np.sin(mid)),
+                                  "edge": (0.30 + 0.92 * np.cos(mid),
+                                           0.92 * np.sin(mid)),
                                   "ang": mid})
     small_entries.sort(key=lambda e: -e["ang"])
-    ys = np.linspace(1.04, -0.88, len(small_entries))
+    ys = np.linspace(1.10, -0.96, len(small_entries))
     for e, y in zip(small_entries, ys):
         ax.annotate(f"{e['name']} {e['pct']}",
-                    xy=e["edge"], xytext=(-1.32, y),
-                    ha="right", va="center", fontsize=5.1, color="#333333",
+                    xy=e["edge"], xytext=(-1.44, y),
+                    ha="right", va="center", fontsize=5.5, color="#333333",
                     arrowprops=dict(arrowstyle="-", color="#999999",
                                     lw=0.45, shrinkA=0, shrinkB=2))
-    ax.text(0.28, 0.08, f"{total:,}", ha="center", va="center",
-            fontsize=8.6, fontweight="bold")
-    ax.text(0.28, -0.10, "units", ha="center", va="center", fontsize=5.6,
+    ax.text(0.30, 0.09, f"{total:,}", ha="center", va="center",
+            fontsize=9.5, fontweight="bold")
+    ax.text(0.30, -0.12, "units", ha="center", va="center", fontsize=6.0,
             color="#555555")
-    ax.set_xlim(-2.0, 1.5)
+    ax.set_xlim(-2.1, 1.62)
     ax.set_ylim(-1.12, 1.18)
     ax.set_aspect("equal")
 
@@ -280,10 +280,10 @@ def main() -> None:
     shares = percentile_dominant_shares(scored)
     ymax = max(55.0, shares["share"].max() * 100 * 1.22)
 
-    fig = plt.figure(figsize=(7.0, 7.7))
-    outer = fig.add_gridspec(3, 1, height_ratios=[0.95, 0.70, 0.70],
-                             hspace=0.42)
-    top = outer[0].subgridspec(1, 2, width_ratios=[1.15, 1.5], wspace=0.28)
+    fig = plt.figure(figsize=(7.0, 7.3))
+    outer = fig.add_gridspec(3, 1, height_ratios=[1.16, 0.56, 0.56],
+                             hspace=0.40)
+    top = outer[0].subgridspec(1, 2, width_ratios=[1.3, 1.35], wspace=0.24)
     c1 = outer[1].subgridspec(1, 1)
     c2 = outer[2].subgridspec(1, 1)
 
