@@ -146,12 +146,10 @@ def load_scored() -> pd.DataFrame:
 
 
 def draw_source_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
-    """Panel a: single-ring donut over the fourteen basic sources.
-
-    No invented register layer: every segment is a self-explanatory
-    source name. Segments at or above 2% carry outside labels with
-    leader lines, the small ones are summarised in one line beneath.
-    """
+    """Panel a: single-ring donut over the fourteen basic sources, every
+    source labelled ON the chart via leader lines to two flanking label
+    columns (assigned by wedge side, so leaders never cross and labels
+    never collide by construction)."""
     texts = texts.copy()
     texts["src"] = texts["source"].astype(str).str.split("/").str[0]
     is_strata = texts["register"] == "Genre strata"
@@ -165,35 +163,44 @@ def draw_source_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
     counts = texts.groupby("src").size().sort_values(ascending=False)
     total = int(counts.sum())
 
-    vals = counts.values
-    cols = [SOURCE_FILL[s] for s in counts.index]
-    wedges, _ = ax.pie(vals, radius=1.0, colors=cols, startangle=90,
-                       counterclock=False,
-                       wedgeprops=dict(width=0.44, edgecolor="white",
+    wedges, _ = ax.pie(counts.values, radius=0.78, center=(0.28, 0.0),
+                       colors=[SOURCE_FILL[s] for s in counts.index],
+                       startangle=90, counterclock=False,
+                       wedgeprops=dict(width=0.34, edgecolor="white",
                                        linewidth=0.8))
-    # outside labels for segments >= 2%
-    cum = 0.0
+    # Big slices (>= 20%) are labelled INSIDE their wedges in white; the
+    # remaining twelve flank the donut in one left-side column with
+    # leader lines (angle-ordered so leaders never cross)
+    small_entries = []
     for w, (src, n) in zip(wedges, counts.items()):
+        mid = np.deg2rad((w.theta1 + w.theta2) / 2.0)
         frac = n / total
-        cum += frac
-        if frac < 0.02:
-            continue
-        ang = np.deg2rad((w.theta1 + w.theta2) / 2.0)
-        x, y = np.cos(ang), np.sin(ang)
-        ax.annotate(f"{display[src]} {frac*100:.0f}%",
-                    xy=(1.0 * x, 1.0 * y), xytext=(1.3 * x, 1.3 * y),
-                    ha="center", va="center", fontsize=5.2, color="#333333",
-                    arrowprops=dict(arrowstyle="-", color="#999999", lw=0.5))
-    small = [f"{display[s]} {n/total*100:.1f}%" for s, n in counts.items()
-             if n / total < 0.02]
-    ax.text(0.0, -1.42, "small: " + ", ".join(small),
-            ha="center", va="center", fontsize=4.6, color="#666666")
-    ax.text(0, 0.07, f"{total:,}", ha="center", va="center",
-            fontsize=9.5, fontweight="bold")
-    ax.text(0, -0.12, "units", ha="center", va="center", fontsize=6.0,
+        if frac >= 0.20:
+            pct = f"{frac*100:.0f}%"
+            ax.text(0.28 + 0.60 * np.cos(mid), 0.60 * np.sin(mid),
+                    f"{display[src]}\n{pct}", ha="center", va="center",
+                    fontsize=5.4, color="white", fontweight="bold",
+                    linespacing=1.1)
+        else:
+            pct = f"{frac*100:.0f}%" if frac >= 0.02 else f"{frac*100:.1f}%"
+            small_entries.append({"name": display[src], "pct": pct,
+                                  "edge": (0.28 + 0.78 * np.cos(mid),
+                                           0.78 * np.sin(mid)),
+                                  "ang": mid})
+    small_entries.sort(key=lambda e: -e["ang"])
+    ys = np.linspace(1.04, -0.88, len(small_entries))
+    for e, y in zip(small_entries, ys):
+        ax.annotate(f"{e['name']} {e['pct']}",
+                    xy=e["edge"], xytext=(-1.32, y),
+                    ha="right", va="center", fontsize=5.1, color="#333333",
+                    arrowprops=dict(arrowstyle="-", color="#999999",
+                                    lw=0.45, shrinkA=0, shrinkB=2))
+    ax.text(0.28, 0.08, f"{total:,}", ha="center", va="center",
+            fontsize=8.6, fontweight="bold")
+    ax.text(0.28, -0.10, "units", ha="center", va="center", fontsize=5.6,
             color="#555555")
-    ax.set_xlim(-1.5, 1.5)
-    ax.set_ylim(-1.55, 1.35)
+    ax.set_xlim(-2.0, 1.5)
+    ax.set_ylim(-1.12, 1.18)
     ax.set_aspect("equal")
 
 
@@ -271,11 +278,11 @@ def main() -> None:
     texts = load_text_side()
     scored = load_scored()
     shares = percentile_dominant_shares(scored)
-    ymax = max(55.0, shares["share"].max() * 100 * 1.30)
+    ymax = max(55.0, shares["share"].max() * 100 * 1.22)
 
-    fig = plt.figure(figsize=(7.0, 8.5))
-    outer = fig.add_gridspec(3, 1, height_ratios=[1.05, 1.0, 1.0],
-                             hspace=0.55)
+    fig = plt.figure(figsize=(7.0, 7.7))
+    outer = fig.add_gridspec(3, 1, height_ratios=[0.95, 0.70, 0.70],
+                             hspace=0.42)
     top = outer[0].subgridspec(1, 2, width_ratios=[1.15, 1.5], wspace=0.28)
     c1 = outer[1].subgridspec(1, 1)
     c2 = outer[2].subgridspec(1, 1)
