@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Final Fantasy corpus statistics figure, v3 ontology (2026-11-07).
+"""Final Fantasy corpus statistics figure, final composition (2026-11-12).
 
-Regenerates the Fig. 3 corpus statistics panel for the 68-dimension /
-15-system / 5-cluster ontology:
-  (a) source composition donut (9,388 units, three sources, unchanged)
-  (b) word-count distribution by source (unchanged)
-  (c) dominant-assignment share of all 68 dimensions, where the dominant
-      child dimension of a unit within a system is the dimension whose
-      score sits in the highest corpus percentile (方案 A', percentile
-      within-system argmax) — replaces the raw-score argmax whose winners
-      tracked marginal means (tom_overall 79% in v1, 60% in v3 raw).
+Panels:
+  (a) two-ring composition donut of the FULL 12,438-unit corpus: outer
+      ring = four registers (narrative base / narrative strata /
+      reasoning / expository), inner ring = fourteen sources.
+  (b) per-system mean annotation score with mean within-dimension SD.
+  (c) dominant-assignment share of all 68 dimensions as vertical bars
+      SPLIT INTO TWO ROWS (situation+social-affective on top,
+      discourse+threat+epistemic below), one row per system group.
 
-Style matched to plot_results2_figures.plot_corpus_stats. Data:
-  manifest_annotated_v3.parquet (DeepSeek-direct uniform protocol).
+Data: panel (a) reads the text-side parquets (complete now); panels
+(b)/(c) read the scored units — manifest_final_v3.parquet when it
+exists, else the interim scored assembly (base + scored strata +
+scored reasoning register), which is within ~1 pp of final.
 
 Usage:
     uv run python scripts/plot_corpus_stats_v3.py
@@ -30,30 +31,26 @@ import numpy as np
 import pandas as pd
 from matplotlib.patches import Rectangle
 
-from plot_results2_figures import FIG_DIR, SOURCE_COLORS, _mini_donut
+from plot_results2_figures import FIG_DIR
 
-from brainscope.benchmark.ontology_v3 import SYSTEMS, CLUSTERS
+from brainscope.benchmark.ontology_v3 import SYSTEMS, ALL_DIMS_V3
 
-DATA = Path.home() / "data_brainScope" / "benchmark_full" / "manifest_annotated_v3.parquet"
+DATA_FULL = Path.home() / "data_brainScope" / "benchmark_full"
+STRATA = Path.home() / "data_brainScope" / "benchmark_strata"
+REASONING = Path.home() / "data_brainScope" / "benchmark_reasoning"
+STRATA_NAMES = ["modernist", "detective", "adventure", "fairytale", "humor"]
+REGISTER_SOURCES = ["gsm8k", "math", "logiqa", "gut-logic", "gut-science", "wiki"]
 
-# Five-cluster palette; per-dim bars take the cluster colour, system
-# identity is carried by row-group headers (15 systems are too many for
-# a bottom legend).
 CLUSTER_COLORS = {
-    "situation": "#1B9E77",
-    "social_affective": "#D95F02",
-    "discourse": "#7570B3",
-    "threat_safety": "#E7298A",
+    "situation": "#1B9E77", "social_affective": "#D95F02",
+    "discourse": "#7570B3", "threat_safety": "#E7298A",
     "epistemic_formal": "#66A61E",
 }
 CLUSTER_LABELS = {
-    "situation": "Situation tracking",
-    "social_affective": "Social-affective",
-    "discourse": "Discourse craft",
-    "threat_safety": "Threat and safety",
+    "situation": "Situation tracking", "social_affective": "Social-affective",
+    "discourse": "Discourse craft", "threat_safety": "Threat and safety",
     "epistemic_formal": "Epistemic and formal",
 }
-# Short system names for row-group headers
 SYSTEM_SHORT = {
     "temporal": "Temporal", "physical_embodiment": "Physical/embodiment",
     "motivation_agency": "Motivation/agency", "social": "Social",
@@ -63,8 +60,6 @@ SYSTEM_SHORT = {
     "threat_suspense": "Threat/suspense", "safety_content": "Safety content",
     "reasoning": "Reasoning", "knowledge_worldmodel": "Knowledge/world model",
 }
-# Short forms for the panel-c group headers (full names are wider than
-# narrow dimension groups and collide when printed horizontally)
 SYSTEM_ABBREV = {
     "temporal": "Temp", "physical_embodiment": "Phys", "motivation_agency": "Mot",
     "social": "Soc", "tom": "ToM", "emotion": "Emot", "moral": "Mor",
@@ -72,46 +67,128 @@ SYSTEM_ABBREV = {
     "creativity": "Crea", "threat_suspense": "Threat", "safety_content": "Safety",
     "reasoning": "Reason", "knowledge_worldmodel": "Know",
 }
-LEFT_SYSTEMS = ["temporal", "physical_embodiment", "motivation_agency",
+ROW1_SYSTEMS = ["temporal", "physical_embodiment", "motivation_agency",
                 "social", "tom", "emotion", "moral"]
-RIGHT_SYSTEMS = ["perspective", "narrative_form", "style", "creativity",
-                 "threat_suspense", "safety_content", "reasoning",
-                 "knowledge_worldmodel"]
+ROW2_SYSTEMS = ["perspective", "narrative_form", "style", "creativity",
+                "threat_suspense", "safety_content", "reasoning",
+                "knowledge_worldmodel"]
+
+# Register palette: hue per register, lightness steps for inner sources
+REGISTER_FACE = {
+    "Narrative base": "#4C72B0", "Narrative strata": "#DD8452",
+    "Reasoning": "#55A868", "Expository": "#8172B3",
+}
+SOURCE_FILL = {
+    "gutenberg": "#4C72B0", "fanfiction": "#7A9CC6", "reddit": "#A8C2DC",
+    "modernist": "#EEAF85", "adventure": "#E89A6C", "fairytale": "#E28B54",
+    "humor": "#DD8452", "detective": "#D5763F",
+    "gsm8k": "#55A868", "math": "#79BC8A", "logiqa": "#9DD0AB",
+    "gut-logic": "#3E7E52", "gut-science": "#4A9260",
+    "wiki": "#8172B3",
+}
 
 
-def percentile_dominant_shares(df: pd.DataFrame) -> pd.DataFrame:
-    """Share of within-system dominant assignments over corpus percentiles."""
-    pct = df[[d for spec in SYSTEMS.values() for d in spec["dims"]]].rank(pct=True)
-    rows = []
-    for system, spec in SYSTEMS.items():
-        dominant = pct[spec["dims"]].idxmax(axis=1)
-        shares = dominant.value_counts(normalize=True)
-        for dim in spec["dims"]:
-            rows.append({
-                "system": system,
-                "cluster": spec["cluster"],
-                "dimension": dim,
-                "share": float(shares.get(dim, 0.0)),
-            })
-    return pd.DataFrame(rows)
+def load_text_side() -> pd.DataFrame:
+    """All 12,438 text units with register/source labels (no scores)."""
+    frames = []
+    base = pd.read_parquet(DATA_FULL / "manifest.parquet")
+    frames.append(base[["unit_id", "source", "word_count"]].assign(register="Narrative base"))
+    for s in STRATA_NAMES:
+        d = pd.read_parquet(STRATA / f"{s}.parquet")
+        frames.append(d[["unit_id", "source", "word_count"]].assign(register="Narrative strata"))
+    for s in REGISTER_SOURCES:
+        d = pd.read_parquet(REASONING / f"{s}.parquet")
+        frames.append(d[["unit_id", "source", "word_count"]].assign(register=(
+            "Expository" if s == "wiki" else "Reasoning")))
+    return pd.concat(frames, ignore_index=True)
+
+
+def load_scored() -> pd.DataFrame:
+    """Scored units: final manifest if present, else interim assembly."""
+    final = DATA_FULL / "manifest_final_v3.parquet"
+    if final.exists():
+        print("using manifest_final_v3.parquet")
+        return pd.read_parquet(final)
+    base = pd.read_parquet(DATA_FULL / "manifest_annotated_v3.parquet")
+    parts = [base]
+    strata_scores = STRATA / "annotated" / "strata_v3_annotated.parquet"
+    if strata_scores.exists():
+        sc = pd.read_parquet(strata_scores).dropna(subset=ALL_DIMS_V3)
+        have = sc["unit_id"]
+        for s in STRATA_NAMES:
+            txt = pd.read_parquet(STRATA / f"{s}.parquet")
+            m = txt[txt["unit_id"].isin(have)].merge(
+                sc[["unit_id"] + ALL_DIMS_V3], on="unit_id", how="inner")
+            parts.append(m)
+    reg_scores = pd.read_parquet(REASONING / "reasoning_register_annotated.parquet")
+    reg_scores = reg_scores[["unit_id"] + ALL_DIMS_V3]
+    for s in REGISTER_SOURCES:
+        txt = pd.read_parquet(REASONING / f"{s}.parquet")
+        m = txt[["unit_id", "source", "word_count"]].merge(
+            reg_scores, on="unit_id", how="inner").dropna(subset=ALL_DIMS_V3)
+        parts.append(m)
+    out = pd.concat([p[["unit_id", "source", "word_count"] + ALL_DIMS_V3]
+                     for p in parts], ignore_index=True)
+    print(f"INTERIM scored assembly: {len(out)} units "
+          "(final manifest pending tonight's chain)")
+    return out
+
+
+def draw_two_ring_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
+    """Panel a: outer ring = registers, inner ring = sources."""
+    texts = texts.copy()
+    texts["src"] = texts["source"].astype(str).str.split("/").str[0]
+    texts.loc[texts["register"] == "Narrative strata", "src"] = texts.loc[
+        texts["register"] == "Narrative strata", "unit_id"].str.split("_").str[1]
+    reg_counts = texts["register"].value_counts()
+    src_counts = texts.groupby(["register", "src"]).size().reset_index(name="n")
+
+    order = ["Narrative base", "Narrative strata", "Reasoning", "Expository"]
+    outer_vals = [reg_counts[r] for r in order]
+    outer_cols = [REGISTER_FACE[r] for r in order]
+
+    inner_vals, inner_cols = [], []
+    for _, row in src_counts.sort_values(["register", "src"]).iterrows():
+        inner_vals.append(row["n"])
+        inner_cols.append(SOURCE_FILL[row["src"]])
+
+    ax.pie(outer_vals, radius=1.0, colors=outer_cols,
+           wedgeprops=dict(width=0.26, edgecolor="white", linewidth=0.8),
+           startangle=90, counterclock=False)
+    ax.pie(inner_vals, radius=0.72, colors=inner_cols,
+           wedgeprops=dict(width=0.28, edgecolor="white", linewidth=0.6),
+           startangle=90, counterclock=False)
+    total = len(texts)
+    for r in order:
+        pct = reg_counts[r] / total * 100
+        # one outside label per register, placed at its wedge centroid
+        ang = 90 - (np.cumsum([0] + [v for v in outer_vals])[:-1][order.index(r)]
+                    + reg_counts[r] / 2) / total * 360
+        x, y = np.cos(np.deg2rad(ang)), np.sin(np.deg2rad(ang))
+        ax.annotate(f"{r}\n{pct:.0f}%", xy=(1.02 * x, 1.02 * y),
+                    xytext=(1.24 * x, 1.24 * y), ha="center", va="center",
+                    fontsize=5.4, color="#333333",
+                    arrowprops=dict(arrowstyle="-", color="#999999", lw=0.5))
+    ax.text(0, 0.07, f"{total:,}", ha="center", va="center",
+            fontsize=9.5, fontweight="bold")
+    ax.text(0, -0.10, "units", ha="center", va="center", fontsize=6.0,
+            color="#555555")
+    ax.set_aspect("equal")
 
 
 def draw_system_profile(ax: plt.Axes, df: pd.DataFrame,
                         systems: list[str]) -> None:
     """Panel b: per-system mean score with mean within-dimension SD."""
-    means, sds, colors = [], [], []
-    for system in systems:
-        spec = SYSTEMS[system]
-        means.append(df[spec["dims"]].mean().mean())
-        sds.append(df[spec["dims"]].std().mean())
-        colors.append(CLUSTER_COLORS[spec["cluster"]])
+    means = [df[SYSTEMS[s]["dims"]].mean().mean() for s in systems]
+    sds = [df[SYSTEMS[s]["dims"]].std().mean() for s in systems]
+    colors = [CLUSTER_COLORS[SYSTEMS[s]["cluster"]] for s in systems]
     xs = np.arange(len(systems))
     ax.bar(xs, means, yerr=sds, width=0.62, color=colors,
            error_kw={"ecolor": "#555555", "elinewidth": 0.7, "capsize": 1.4})
     ax.set_xticks(xs)
     ax.set_xticklabels([SYSTEM_SHORT[s] for s in systems],
                        rotation=60, ha="right", fontsize=5.0)
-    ax.set_ylabel("Mean score (mean within-dimension SD)", fontsize=6.0)
+    ax.set_ylabel("Mean score (mean within-dim SD)", fontsize=6.0)
     ax.tick_params(axis="y", labelsize=5.5)
     ax.set_ylim(0, 78)
     ax.yaxis.grid(True, color="#dddddd", linewidth=0.4, linestyle="--")
@@ -119,14 +196,26 @@ def draw_system_profile(ax: plt.Axes, df: pd.DataFrame,
     ax.spines[["top", "right"]].set_visible(False)
 
 
-def draw_dim_bars(ax: plt.Axes, share_df: pd.DataFrame,
-                  systems: list[str]) -> None:
-    """Panel c: VERTICAL share bars, one column per dimension, grouped by
-    system with alternating light bands and bold system names above each
-    group (per-dimension labels rotated beneath)."""
+def percentile_dominant_shares(df: pd.DataFrame) -> pd.DataFrame:
+    """Within-system dominant child = highest corpus percentile."""
+    pct = df[ALL_DIMS_V3].rank(pct=True)
+    rows = []
+    for system, spec in SYSTEMS.items():
+        dominant = pct[spec["dims"]].idxmax(axis=1)
+        shares = dominant.value_counts(normalize=True)
+        for dim in spec["dims"]:
+            rows.append({"system": system, "cluster": spec["cluster"],
+                         "dimension": dim,
+                         "share": float(shares.get(dim, 0.0))})
+    return pd.DataFrame(rows)
+
+
+def draw_dim_row(ax: plt.Axes, share_df: pd.DataFrame, systems: list[str],
+                 ymax: float) -> None:
+    """One row of panel c: vertical share bars for a subset of systems."""
     x = 0.0
-    positions, heights, colors, dim_labels = [], [], [], []
-    groups: list[tuple[str, float, float]] = []
+    positions, heights, colors, labels = [], [], [], []
+    groups = []
     for system in systems:
         g = share_df[share_df["system"] == system]
         start = x
@@ -134,24 +223,21 @@ def draw_dim_bars(ax: plt.Axes, share_df: pd.DataFrame,
             positions.append(x)
             heights.append(r["share"] * 100)
             colors.append(CLUSTER_COLORS[r["cluster"]])
-            dim_labels.append(r["dimension"].replace("_", " "))
+            labels.append(r["dimension"].replace("_", " "))
             x += 1.0
         groups.append((system, start, x - 1.0))
-        x += 1.3  # gap between systems
+        x += 1.3
     ax.bar(positions, heights, width=0.78, color=colors, edgecolor="none")
-    top = max(heights) * 1.30
-    ax.set_ylim(0, top)
+    ax.set_ylim(0, ymax)
     for i, (system, x0, x1) in enumerate(groups):
         if i % 2 == 0:
             ax.axvspan(x0 - 0.6, x1 + 0.6, color="#f6f6f6", zorder=0)
-        # Stagger the short group headers on two levels so adjacent
-        # names can never run together over narrow groups
-        level = top * 0.97 if i % 2 == 0 else top * 0.86
+        level = ymax * 0.97 if i % 2 == 0 else ymax * 0.86
         ax.text((x0 + x1) / 2, level, SYSTEM_ABBREV[system],
-                ha="center", va="top", fontsize=5.2, fontweight="bold",
+                ha="center", va="top", fontsize=5.4, fontweight="bold",
                 color="#333333")
     ax.set_xticks(positions)
-    ax.set_xticklabels(dim_labels, rotation=90, fontsize=4.6)
+    ax.set_xticklabels(labels, rotation=90, fontsize=5.0)
     ax.tick_params(axis="x", length=0, pad=1.0)
     ax.tick_params(axis="y", labelsize=5.5)
     ax.set_xlim(-1.0, x - 0.7)
@@ -162,60 +248,45 @@ def draw_dim_bars(ax: plt.Axes, share_df: pd.DataFrame,
 
 
 def main() -> None:
-    df = pd.read_parquet(DATA)
-    source_map = {"gutenberg": "Gutenberg", "fanfiction": "Fanfiction", "reddit": "Reddit"}
-    src = df["source"].astype(str).str.split("/").str[0].map(source_map)
-    order = ["Gutenberg", "Fanfiction", "Reddit"]
-    counts = [int((src == s).sum()) for s in order]
+    texts = load_text_side()
+    scored = load_scored()
+    shares = percentile_dominant_shares(scored)
+    ymax = max(55.0, shares["share"].max() * 100 * 1.18)
 
-    shares = percentile_dominant_shares(df)
-    all_systems = LEFT_SYSTEMS + RIGHT_SYSTEMS
+    fig = plt.figure(figsize=(7.0, 8.5))
+    outer = fig.add_gridspec(3, 1, height_ratios=[1.05, 1.0, 1.0],
+                             hspace=0.55)
+    top = outer[0].subgridspec(1, 2, width_ratios=[1.15, 1.5], wspace=0.28)
+    c1 = outer[1].subgridspec(1, 1)
+    c2 = outer[2].subgridspec(1, 1)
 
-    fig = plt.figure(figsize=(7.0, 6.6))
-    outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.45], hspace=0.42)
-    top = outer[0].subgridspec(1, 2, width_ratios=[1.0, 1.55], wspace=0.30)
-    bottom = outer[1].subgridspec(1, 1)
+    # Panel a: two-ring composition donut of the final corpus
+    ax_a = fig.add_subplot(top[0, 0])
+    draw_two_ring_donut(ax_a, texts)
 
-    # Panel a: source donut + corpus-scale key (texts unchanged by the
-    # v3 re-annotation, so the composition numbers carry over and the
-    # word statistics are annotated here instead of a dead histogram)
-    ax = fig.add_subplot(top[0, 0])
-    _mini_donut(ax, (0.0, 0.02), 0.85, counts,
-                [SOURCE_COLORS[s] for s in order], order,
-                "9,388", "units", fontsize=6.5)
-    ax.set_aspect("equal", adjustable="datalim")
-    ax.set_xlim(-1.55, 1.55)
-    ax.set_ylim(-1.75, 1.40)
-    ax.set_autoscale_on(False)
-    mean_words = float(df["word_count"].mean())
-    sd_words = float(df["word_count"].std())
-    ax.text(0.0, -1.48, "68 dimensions, 15 systems, 5 clusters",
-            ha="center", va="center", fontsize=5.8, color="#333333")
-    ax.text(0.0, -1.66, f"{mean_words:,.0f} ± {sd_words:.0f} words per unit",
-            ha="center", va="center", fontsize=5.8, color="#333333")
-
-    # Panel b: per-system annotation profile (v3 statistics)
+    # Panel b: per-system annotation profile
     ax_b = fig.add_subplot(top[0, 1])
-    draw_system_profile(ax_b, df, all_systems)
+    draw_system_profile(ax_b, scored, ROW1_SYSTEMS + ROW2_SYSTEMS)
 
-    # Panel c: dominant shares, vertical bars
-    ax_c = fig.add_subplot(bottom[0])
-    draw_dim_bars(ax_c, shares, all_systems)
+    # Panel c: dominant shares in two rows
+    ax_c1 = fig.add_subplot(c1[0])
+    draw_dim_row(ax_c1, shares, ROW1_SYSTEMS, ymax)
+    ax_c2 = fig.add_subplot(c2[0])
+    draw_dim_row(ax_c2, shares, ROW2_SYSTEMS, ymax)
 
-    fig.text(0.5, 0.055, "Share of dominant assignments within system "
-                         "(corpus-percentile argmax)", ha="center", fontsize=6.5)
-    cluster_handles = [Rectangle((0, 0), 1, 1, color=c) for c in CLUSTER_COLORS.values()]
-    fig.legend(cluster_handles, list(CLUSTER_LABELS.values()), loc="lower center",
-               bbox_to_anchor=(0.5, 0.012), ncol=5, frameon=False, fontsize=6.4,
-               handlelength=1.0, handletextpad=0.4, columnspacing=0.8)
+    cluster_handles = [Rectangle((0, 0), 1, 1, color=c)
+                       for c in CLUSTER_COLORS.values()]
+    fig.legend(cluster_handles, list(CLUSTER_LABELS.values()),
+               loc="lower center", bbox_to_anchor=(0.5, 0.018), ncol=5,
+               frameon=False, fontsize=6.4, handlelength=1.0,
+               handletextpad=0.4, columnspacing=0.8)
 
-    fig.subplots_adjust(left=0.075, right=0.985, top=0.95, bottom=0.235)
-    fig.text(0.012, fig.axes[0].get_position().y1 + 0.012, "a",
-             ha="left", va="bottom", fontsize=10, fontweight="bold")
-    fig.text(0.40, fig.axes[1].get_position().y1 + 0.012, "b",
-             ha="left", va="bottom", fontsize=10, fontweight="bold")
-    fig.text(0.012, fig.axes[2].get_position().y1 + 0.010, "c",
-             ha="left", va="bottom", fontsize=10, fontweight="bold")
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.96, bottom=0.075)
+    for ax, label in ((fig.axes[0], "a"), (fig.axes[1], "b"),
+                      (fig.axes[2], "c")):
+        fig.text(ax.get_position().x0 - 0.058,
+                 ax.get_position().y1 + 0.012, label,
+                 ha="left", va="bottom", fontsize=10, fontweight="bold")
 
     out = FIG_DIR / "fig_2a_corpus_stats_v3.pdf"
     fig.savefig(out)
