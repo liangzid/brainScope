@@ -39,6 +39,8 @@ OUT_DIR = Path.home() / "data_brainScope" / "benchmark_strata"
 EXISTING_BOOKS_DIR = Path.home() / "data_brainScope" / "benchmark_full" / "gutenberg"
 BOOKS_PER_STRATUM = 25
 UNITS_PER_STRATUM = 100
+# Detective scale-up per 团长 approval 2026-11-12 (500 units, 45 books)
+STRATUM_OVERRIDES = {"detective": {"books": 45, "units": 500}}
 MIN_BOOK_WORDS = 20000  # strata books must yield several units each
 
 # Stratum -> catalog subject regex (Gutenberg subject strings, ';'-joined)
@@ -80,11 +82,13 @@ def pick_books(catalog: pd.DataFrame, stratum: str, used: set[int]) -> list[int]
 
 def harvest_stratum(stratum: str, book_ids: list[int], used: set[int]) -> pd.DataFrame:
     """Download, segment, and quality-filter one stratum, return units."""
+    books_n = STRATUM_OVERRIDES.get(stratum, {}).get("books", BOOKS_PER_STRATUM)
+    units_n = STRATUM_OVERRIDES.get(stratum, {}).get("units", UNITS_PER_STRATUM)
     stratum_dir = OUT_DIR / stratum / "books"
     stratum_dir.mkdir(parents=True, exist_ok=True)
     downloaded = 0
     for ebook_id in book_ids:
-        if downloaded >= BOOKS_PER_STRATUM:
+        if downloaded >= books_n:
             break
         out_path = stratum_dir / f"{ebook_id}.txt"
         if out_path.exists():
@@ -126,7 +130,8 @@ def main() -> None:
         if df.empty:
             print(f"[{stratum}] EMPTY, needs pattern revision")
             continue
-        df = df.head(UNITS_PER_STRATUM)
+        cap = STRATUM_OVERRIDES.get(stratum, {}).get("units", UNITS_PER_STRATUM)
+        df = df.head(cap)
         out = OUT_DIR / f"{stratum}.parquet"
         df.to_parquet(out)
         summary.append((stratum, len(df), int(df["word_count"].mean())))

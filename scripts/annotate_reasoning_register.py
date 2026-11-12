@@ -20,7 +20,7 @@ from brainscope.benchmark.annotate_v3 import run_system
 from brainscope.benchmark.ontology_v3 import SYSTEMS, ALL_DIMS_V3
 
 REG_DIR = Path.home() / "data_brainScope" / "benchmark_reasoning"
-SOURCES = ["gsm8k", "math", "logiqa", "gut-logic", "gut-science"]
+SOURCES = ["gsm8k", "math", "logiqa", "gut-logic", "gut-science", "wiki"]
 OUT_DIR = REG_DIR / "annotated"
 
 
