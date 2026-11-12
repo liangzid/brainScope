@@ -75,8 +75,19 @@ ROW2_SYSTEMS = ["perspective", "narrative_form", "style", "creativity",
 
 # Register palette: hue per register, lightness steps for inner sources
 REGISTER_FACE = {
-    "Narrative base": "#4C72B0", "Narrative strata": "#DD8452",
+    "Narrative": "#4C72B0", "Genre strata": "#DD8452",
     "Reasoning": "#55A868", "Expository": "#8172B3",
+}
+# Full system names wrapped to two lines so every group header fits its
+# own group width (no abbreviations, no collisions)
+SYSTEM_WRAP = {
+    "temporal": "Temporal", "physical_embodiment": "Physical/\nembodiment",
+    "motivation_agency": "Motivation/\nagency", "social": "Social",
+    "tom": "ToM", "emotion": "Emotion", "moral": "Moral",
+    "perspective": "Perspective/\ndiscourse", "narrative_form": "Narrative\nform",
+    "style": "Style", "creativity": "Creativity",
+    "threat_suspense": "Threat/suspense", "safety_content": "Safety\ncontent",
+    "reasoning": "Reasoning", "knowledge_worldmodel": "Knowledge/\nworld model",
 }
 SOURCE_FILL = {
     "gutenberg": "#4C72B0", "fanfiction": "#7A9CC6", "reddit": "#A8C2DC",
@@ -92,10 +103,10 @@ def load_text_side() -> pd.DataFrame:
     """All 12,438 text units with register/source labels (no scores)."""
     frames = []
     base = pd.read_parquet(DATA_FULL / "manifest.parquet")
-    frames.append(base[["unit_id", "source", "word_count"]].assign(register="Narrative base"))
+    frames.append(base[["unit_id", "source", "word_count"]].assign(register="Narrative"))
     for s in STRATA_NAMES:
         d = pd.read_parquet(STRATA / f"{s}.parquet")
-        frames.append(d[["unit_id", "source", "word_count"]].assign(register="Narrative strata"))
+        frames.append(d[["unit_id", "source", "word_count"]].assign(register="Genre strata"))
     for s in REGISTER_SOURCES:
         d = pd.read_parquet(REASONING / f"{s}.parquet")
         frames.append(d[["unit_id", "source", "word_count"]].assign(register=(
@@ -138,12 +149,12 @@ def draw_two_ring_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
     """Panel a: outer ring = registers, inner ring = sources."""
     texts = texts.copy()
     texts["src"] = texts["source"].astype(str).str.split("/").str[0]
-    texts.loc[texts["register"] == "Narrative strata", "src"] = texts.loc[
+    texts.loc[texts["register"] == "Genre strata", "src"] = texts.loc[
         texts["register"] == "Narrative strata", "unit_id"].str.split("_").str[1]
     reg_counts = texts["register"].value_counts()
     src_counts = texts.groupby(["register", "src"]).size().reset_index(name="n")
 
-    order = ["Narrative base", "Narrative strata", "Reasoning", "Expository"]
+    order = ["Narrative", "Genre strata", "Reasoning", "Expository"]
     outer_vals = [reg_counts[r] for r in order]
     outer_cols = [REGISTER_FACE[r] for r in order]
 
@@ -232,10 +243,9 @@ def draw_dim_row(ax: plt.Axes, share_df: pd.DataFrame, systems: list[str],
     for i, (system, x0, x1) in enumerate(groups):
         if i % 2 == 0:
             ax.axvspan(x0 - 0.6, x1 + 0.6, color="#f6f6f6", zorder=0)
-        level = ymax * 0.97 if i % 2 == 0 else ymax * 0.86
-        ax.text((x0 + x1) / 2, level, SYSTEM_ABBREV[system],
-                ha="center", va="top", fontsize=5.4, fontweight="bold",
-                color="#333333")
+        ax.text((x0 + x1) / 2, ymax * 0.98, SYSTEM_WRAP[system],
+                ha="center", va="top", fontsize=4.8, fontweight="bold",
+                color="#333333", linespacing=1.05)
     ax.set_xticks(positions)
     ax.set_xticklabels(labels, rotation=90, fontsize=5.0)
     ax.tick_params(axis="x", length=0, pad=1.0)
@@ -251,7 +261,7 @@ def main() -> None:
     texts = load_text_side()
     scored = load_scored()
     shares = percentile_dominant_shares(scored)
-    ymax = max(55.0, shares["share"].max() * 100 * 1.18)
+    ymax = max(55.0, shares["share"].max() * 100 * 1.30)
 
     fig = plt.figure(figsize=(7.0, 8.5))
     outer = fig.add_gridspec(3, 1, height_ratios=[1.05, 1.0, 1.0],
