@@ -145,45 +145,55 @@ def load_scored() -> pd.DataFrame:
     return out
 
 
-def draw_two_ring_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
-    """Panel a: outer ring = registers, inner ring = sources."""
+def draw_source_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
+    """Panel a: single-ring donut over the fourteen basic sources.
+
+    No invented register layer: every segment is a self-explanatory
+    source name. Segments at or above 2% carry outside labels with
+    leader lines, the small ones are summarised in one line beneath.
+    """
     texts = texts.copy()
     texts["src"] = texts["source"].astype(str).str.split("/").str[0]
-    texts.loc[texts["register"] == "Genre strata", "src"] = texts.loc[
-        texts["register"] == "Narrative strata", "unit_id"].str.split("_").str[1]
-    reg_counts = texts["register"].value_counts()
-    src_counts = texts.groupby(["register", "src"]).size().reset_index(name="n")
+    is_strata = texts["register"] == "Genre strata"
+    texts.loc[is_strata, "src"] = texts.loc[is_strata, "unit_id"].str.split("_").str[1]
+    display = {"gutenberg": "Gutenberg", "fanfiction": "AO3", "reddit": "Reddit",
+               "modernist": "Modernist", "detective": "Detective",
+               "adventure": "Adventure", "fairytale": "Fairy tale",
+               "humor": "Humor", "gsm8k": "GSM8K", "math": "MATH",
+               "logiqa": "LogiQA", "gut-logic": "Logic classics",
+               "gut-science": "Science classics", "wiki": "Wikipedia"}
+    counts = texts.groupby("src").size().sort_values(ascending=False)
+    total = int(counts.sum())
 
-    order = ["Narrative", "Genre strata", "Reasoning", "Expository"]
-    outer_vals = [reg_counts[r] for r in order]
-    outer_cols = [REGISTER_FACE[r] for r in order]
-
-    inner_vals, inner_cols = [], []
-    for _, row in src_counts.sort_values(["register", "src"]).iterrows():
-        inner_vals.append(row["n"])
-        inner_cols.append(SOURCE_FILL[row["src"]])
-
-    ax.pie(outer_vals, radius=1.0, colors=outer_cols,
-           wedgeprops=dict(width=0.26, edgecolor="white", linewidth=0.8),
-           startangle=90, counterclock=False)
-    ax.pie(inner_vals, radius=0.72, colors=inner_cols,
-           wedgeprops=dict(width=0.28, edgecolor="white", linewidth=0.6),
-           startangle=90, counterclock=False)
-    total = len(texts)
-    for r in order:
-        pct = reg_counts[r] / total * 100
-        # one outside label per register, placed at its wedge centroid
-        ang = 90 - (np.cumsum([0] + [v for v in outer_vals])[:-1][order.index(r)]
-                    + reg_counts[r] / 2) / total * 360
-        x, y = np.cos(np.deg2rad(ang)), np.sin(np.deg2rad(ang))
-        ax.annotate(f"{r}\n{pct:.0f}%", xy=(1.02 * x, 1.02 * y),
-                    xytext=(1.24 * x, 1.24 * y), ha="center", va="center",
-                    fontsize=5.4, color="#333333",
+    vals = counts.values
+    cols = [SOURCE_FILL[s] for s in counts.index]
+    wedges, _ = ax.pie(vals, radius=1.0, colors=cols, startangle=90,
+                       counterclock=False,
+                       wedgeprops=dict(width=0.44, edgecolor="white",
+                                       linewidth=0.8))
+    # outside labels for segments >= 2%
+    cum = 0.0
+    for w, (src, n) in zip(wedges, counts.items()):
+        frac = n / total
+        cum += frac
+        if frac < 0.02:
+            continue
+        ang = np.deg2rad((w.theta1 + w.theta2) / 2.0)
+        x, y = np.cos(ang), np.sin(ang)
+        ax.annotate(f"{display[src]} {frac*100:.0f}%",
+                    xy=(1.0 * x, 1.0 * y), xytext=(1.3 * x, 1.3 * y),
+                    ha="center", va="center", fontsize=5.2, color="#333333",
                     arrowprops=dict(arrowstyle="-", color="#999999", lw=0.5))
+    small = [f"{display[s]} {n/total*100:.1f}%" for s, n in counts.items()
+             if n / total < 0.02]
+    ax.text(0.0, -1.42, "small: " + ", ".join(small),
+            ha="center", va="center", fontsize=4.6, color="#666666")
     ax.text(0, 0.07, f"{total:,}", ha="center", va="center",
             fontsize=9.5, fontweight="bold")
-    ax.text(0, -0.10, "units", ha="center", va="center", fontsize=6.0,
+    ax.text(0, -0.12, "units", ha="center", va="center", fontsize=6.0,
             color="#555555")
+    ax.set_xlim(-1.5, 1.5)
+    ax.set_ylim(-1.55, 1.35)
     ax.set_aspect("equal")
 
 
@@ -272,7 +282,7 @@ def main() -> None:
 
     # Panel a: two-ring composition donut of the final corpus
     ax_a = fig.add_subplot(top[0, 0])
-    draw_two_ring_donut(ax_a, texts)
+    draw_source_donut(ax_a, texts)
 
     # Panel b: per-system annotation profile
     ax_b = fig.add_subplot(top[0, 1])
