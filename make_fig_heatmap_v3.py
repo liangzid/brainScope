@@ -31,7 +31,7 @@ from brainscope.benchmark.ontology_v3 import (
     SYSTEMS, CLUSTERS, ALL_DIMS_V3, SYSTEM_OF_DIM, check_ontology,
 )
 
-DATA_DEFAULT = Path.home() / "data_brainScope" / "benchmark_full" / "manifest_annotated_v3.parquet"
+DATA_DEFAULT = Path.home() / "data_brainScope" / "benchmark_full" / "manifest_final_v3.parquet"
 FIG_DIR = Path.home() / "paper_brainScope" / "paper" / "figures"
 
 CLUSTER_ORDER = list(CLUSTERS)
@@ -173,20 +173,19 @@ def main() -> None:
             obs, p = perm_test(R, g)
             print(f"  perm[{tag} {name}]: gap={obs:.3f} p={p:.4f}")
 
-    fig = plt.figure(figsize=(11, 19.5))
-    # Vertical budget: 3-row legend ~0.95-1.00, each panel = title line +
-    # dendrogram strip + matrix, stacked with explicit gaps.
-    _panel_title(fig, 0.115, 0.930, "a  Raw correlations")
-    draw_panel(fig, [0.115, 0.895, 0.72, 0.030], [0.115, 0.510, 0.72, 0.385], R_raw)
-    _panel_title(fig, 0.115, 0.460, "b  Level-removed partial correlations")
-    im = draw_panel(fig, [0.115, 0.425, 0.72, 0.030], [0.115, 0.040, 0.72, 0.385], R_par)
-    handles = [plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=SYS_COLORS[s],
-                          markersize=8, label=s) for s in SYSTEM_ORDER]
-    fig.legend(handles=handles, loc="upper center", fontsize=8, framealpha=0.9,
-               ncol=5, bbox_to_anchor=(0.5, 1.000), columnspacing=1.0, handletextpad=0.4)
-    cbar_ax = fig.add_axes([0.875, 0.040, 0.014, 0.885])
+    # 1x2 side-by-side layout (团长 2026-11-12): raw left, partial right
+    fig = plt.figure(figsize=(13.2, 8.8))
+    _panel_title(fig, 0.062, 0.905, "a  Raw correlations")
+    draw_panel(fig, [0.062, 0.845, 0.355, 0.030], [0.062, 0.095, 0.355, 0.745], R_raw)
+    _panel_title(fig, 0.577, 0.905, "b  Level-removed partial correlations")
+    im = draw_panel(fig, [0.577, 0.845, 0.355, 0.030], [0.577, 0.095, 0.355, 0.745], R_par)
+    handles = [plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=SYS_COLORS[s0],
+                          markersize=8, label=s0) for s0 in SYSTEM_ORDER]
+    fig.legend(handles=handles, loc="upper center", fontsize=8.5, framealpha=0.9,
+               ncol=5, bbox_to_anchor=(0.5, 1.0), columnspacing=1.0, handletextpad=0.4)
+    cbar_ax = fig.add_axes([0.945, 0.095, 0.011, 0.790])
     cbar = fig.colorbar(im, cax=cbar_ax)
-    cbar.set_label("Pearson r", fontsize=10)
+    cbar.set_label("Pearson r", fontsize=11)
     cbar.ax.tick_params(labelsize=8)
     out = FIG_DIR / "fig_s1_full_heatmap_v3.pdf"
     fig.savefig(out)
