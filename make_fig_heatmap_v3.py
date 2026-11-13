@@ -174,16 +174,18 @@ def main() -> None:
             print(f"  perm[{tag} {name}]: gap={obs:.3f} p={p:.4f}")
 
     # 1x2 side-by-side layout (团长 2026-11-12): raw left, partial right
-    fig = plt.figure(figsize=(13.2, 8.8))
-    _panel_title(fig, 0.062, 0.905, "a  Raw correlations")
-    draw_panel(fig, [0.062, 0.845, 0.355, 0.030], [0.062, 0.095, 0.355, 0.745], R_raw)
-    _panel_title(fig, 0.577, 0.905, "b  Level-removed partial correlations")
-    im = draw_panel(fig, [0.577, 0.845, 0.355, 0.030], [0.577, 0.095, 0.355, 0.745], R_par)
+    # 1x2 with SQUARE matrices filling the canvas (团长 2026-11-12):
+    # each heat axes box is exactly 5.88 x 5.88 in so no stretching
+    fig = plt.figure(figsize=(13.4, 7.9))
+    _panel_title(fig, 0.055, 0.905, "a  Raw correlations")
+    draw_panel(fig, [0.055, 0.842, 0.439, 0.034], [0.055, 0.085, 0.439, 0.745], R_raw)
+    _panel_title(fig, 0.535, 0.905, "b  Level-removed partial correlations")
+    im = draw_panel(fig, [0.535, 0.842, 0.439, 0.034], [0.535, 0.085, 0.439, 0.745], R_par)
     handles = [plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=SYS_COLORS[s0],
                           markersize=8, label=s0) for s0 in SYSTEM_ORDER]
     fig.legend(handles=handles, loc="upper center", fontsize=8.5, framealpha=0.9,
                ncol=5, bbox_to_anchor=(0.5, 1.0), columnspacing=1.0, handletextpad=0.4)
-    cbar_ax = fig.add_axes([0.945, 0.095, 0.011, 0.790])
+    cbar_ax = fig.add_axes([0.980, 0.085, 0.011, 0.790])
     cbar = fig.colorbar(im, cax=cbar_ax)
     cbar.set_label("Pearson r", fontsize=11)
     cbar.ax.tick_params(labelsize=8)
