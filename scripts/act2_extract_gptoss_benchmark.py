@@ -34,8 +34,8 @@ OUT_DIR = Path.home() / "data_brainScope" / "routing" / "gpt-oss-20b_benchmark_f
 # the 2x28GiB plan OOMed during dispatch, so the run is now single-GPU on
 # GPU 2 (dedicated 48 GiB card, ~42 GiB bf16 weights + activations fit).
 # Revisit if GPU 2 becomes occupied.
-GPUS = [2]
-MAX_GIB = 45
+GPUS = [0, 2]  # 2026-11-13: single-GPU run OOMed on a long unit; two cards halve the weight footprint
+MAX_GIB = 24  # 2026-11-13: must stay below half the model footprint so infer_auto_device_map actually splits across both cards
 
 
 def main() -> None:
