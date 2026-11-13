@@ -4,17 +4,14 @@
 ======================================================================
 GRANULARITY FIGURE
 
-1. Four panels from ~/data_brainScope/act1/granularity_results.json:
+1. Two panels (1x2) from ~/data_brainScope/act1/granularity_results.json:
    (a) pathway out-of-sample r per granularity (37 dimensions as
        dots, median as bar), Wilcoxon vs expert annotated in caption;
-   (b) information budget curve: median pathway r as a function of
-       the number of selected cells k, with the operating budget of
-       Table 1 (k = 20) marked;
-   (c) per-cell yield of split-half-replicated selective associations
-       per 1,000 valid cells;
-   (d) single-unit split-half out-of-sample r per granularity,
-       showing that no single unit of any granularity transfers
-       alone.
+   (b) per-cell yield of split-half-replicated selective associations
+       per 1,000 valid cells.
+   Panels (b) information budget curve and (d) single-unit transfer
+   were dropped per 团长 2026-11-13; the k-budget and single-cell
+   statistics remain reported in the main text.
 2. Output: PDF + PNG to ~/brainScope/outputs and to the paper figures
    directory.
 
@@ -134,11 +131,11 @@ def main():
     res = load_per_dimension()
 
     fig, axes = plt.subplots(
-        2, 2, figsize=(10.5, 8.2), constrained_layout=True
+        1, 2, figsize=(10.5, 4.1), constrained_layout=True
     )
 
     # (a) pathway out-of-sample r per granularity
-    ax = axes[0, 0]
+    ax = axes[0]
     panel_pathway_dots(
         ax, res, "pathway.cv_r",
         "Pathway prediction, out-of-sample $r$", show_zero=False,
@@ -155,45 +152,8 @@ def main():
     ]
     ax.legend(handles=handles, loc="upper left", fontsize=8, frameon=False)
 
-    # (b) information budget curve
-    ax = axes[0, 1]
-    ks = np.array([int(k) for k in K_VALUES])
-    for g in GRANULARITIES:
-        med = [
-            np.median(collect(res, g, f"k_curve.{k}")) for k in K_VALUES
-        ]
-        emphasize = g == "expert"
-        ax.plot(
-            ks, med, marker="o", ms=5,
-            lw=2.6 if emphasize else 1.6,
-            color=COLORS[g],
-            alpha=1.0 if emphasize else 0.85,
-            zorder=3 if emphasize else 2,
-            label=LABELS[g].replace("\n", " "),
-        )
-    ax.axvline(
-        20, color="0.35", lw=0.9, ls="--", zorder=1,
-    )
-    ax.annotate(
-        "operating budget of\nTable 1 ($k$=20)",
-        xy=(20, 0.415), xytext=(34, 0.42),
-        fontsize=7.5, ha="left", va="top", color="0.35",
-        arrowprops=dict(arrowstyle="-", color="0.35", lw=0.8),
-    )
-    ax.set_xscale("log")
-    ax.set_xticks(ks)
-    ax.set_xticklabels(ks)
-    ax.set_xlabel("Selected cells per pathway, $k$", fontsize=9.5)
-    ax.set_ylabel("Median out-of-sample $r$", fontsize=9.5)
-    ax.set_title(
-        "(b) Information per feature budget", fontsize=10.5,
-    )
-    ax.legend(fontsize=8, frameon=False, loc="lower right")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.tick_params(labelsize=8.5)
-
-    # (c) per-cell yield of replicated selective associations
-    ax = axes[1, 0]
+    # (b) per-cell yield of replicated selective associations
+    ax = axes[1]
     rates = []
     for g in GRANULARITIES:
         per_dim = [
@@ -216,22 +176,11 @@ def main():
         "Replicated selective cells\nper 1,000 valid cells", fontsize=9.5,
     )
     ax.set_title(
-        "(c) Per-cell yield of reliable associations", fontsize=10.5,
+        "(b) Per-cell yield of reliable associations", fontsize=10.5,
     )
     ax.set_ylim(0, max(rates) * 1.25)
     ax.spines[["top", "right"]].set_visible(False)
     ax.tick_params(labelsize=8.5)
-
-    # (d) single-unit transfer
-    ax = axes[1, 1]
-    panel_pathway_dots(
-        ax, res, "single.oos_r",
-        "Single-unit split-half $r$", show_zero=True,
-    )
-    ax.set_ylim(-0.35, 0.45)
-    ax.set_title(
-        "(d) Single units do not transfer alone", fontsize=10.5,
-    )
 
     for out_dir in OUT_DIRS:
         out_dir.mkdir(parents=True, exist_ok=True)
