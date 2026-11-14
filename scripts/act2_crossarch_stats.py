@@ -22,6 +22,7 @@ Output: printed table + JSON at ~/data_brainScope/atlas/crossarch_stats.json
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -29,7 +30,16 @@ import numpy as np
 from scipy.stats import spearmanr
 
 ATLAS = Path.home() / "data_brainScope" / "atlas"
-N_UNITS = 9388  # benchmark corpus size, same for every architecture
+N_UNITS_DEFAULT = 9388  # old benchmark corpus (kept for back-compat)
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--atlas-subdir", default=None,
+                   help="e.g. final_v3 to read maps from atlas/final_v3/<model>.")
+    p.add_argument("--n-units", type=int, default=None,
+                   help="Corpus size for p-values. Default: 9388 (old benchmark).")
+    return p.parse_args()
 
 # Dimension -> cognitive system grouping, mirroring the paper's six systems.
 SYSTEM_OF_DIM = {
@@ -62,6 +72,9 @@ def bh_fdr(p: np.ndarray) -> np.ndarray:
     return out
 
 
+ARGS_GLOBAL = None  # set in main; N_UNITS read from here by helpers
+
+
 def spearman_p(r: float, n: int) -> float:
     """Two-sided p-value for Spearman r via the t approximation."""
     r = np.clip(abs(r), 0, 1 - 1e-12)
@@ -77,11 +90,12 @@ def load_maps_at(path: Path) -> dict[str, np.ndarray]:
 
 
 def per_model_stats(maps: dict[str, np.ndarray]) -> dict:
+    n_units = ARGS_GLOBAL.n_units if ARGS_GLOBAL and ARGS_GLOBAL.n_units else N_UNITS_DEFAULT
     stats = {"fdr_survivors": {}, "dim_max_abs_r": {}, "anchor": None}
     for dim, r_map in maps.items():
         flat = r_map.flatten()
         valid = ~np.isnan(flat)
-        p = np.array([spearman_p(r, N_UNITS) for r in flat[valid]])
+        p = np.array([spearman_p(r, n_units) for r in flat[valid]])
         q = bh_fdr(p)
         stats["fdr_survivors"][dim] = int((q < 0.05).sum())
         stats["dim_max_abs_r"][dim] = float(np.nanmax(np.abs(r_map)))
@@ -102,11 +116,20 @@ def profile_correlation(a: dict, b: dict) -> float:
 
 
 def main() -> None:
-    # Qwen main maps live at the atlas root; secondary models in subdirs.
+    global ARGS_GLOBAL
+    args = parse_args()
+    ARGS_GLOBAL = args
+    if args.atlas_subdir:
+        base = ATLAS / args.atlas_subdir
+        out_json = base / "crossarch_stats.json"
+    else:
+        base = ATLAS
+        out_json = ATLAS / "crossarch_stats.json"
     map_paths = {
-        "qwen": ATLAS / "selectivity_maps_full.npz",
-        "gemma4": ATLAS / "gemma4" / "selectivity_maps_full.npz",
-        "gptoss20b": ATLAS / "gptoss20b" / "selectivity_maps_full.npz",
+        "qwen": base / "qwen" / "selectivity_maps_full.npz"
+                if args.atlas_subdir else base / "selectivity_maps_full.npz",
+        "gemma4": base / "gemma4" / "selectivity_maps_full.npz",
+        "gptoss20b": base / "gptoss20b" / "selectivity_maps_full.npz",
     }
     models = {k: load_maps_at(p) for k, p in map_paths.items()
               if p.exists()}
@@ -127,8 +150,8 @@ def main() -> None:
         rho = profile_correlation(out[a], out[b])
         print(f"profile spearman {a} vs {b}: {rho:.3f}")
         out.setdefault("profile_spearman", {})[f"{a}_vs_{b}"] = rho
-    (ATLAS / "crossarch_stats.json").write_text(json.dumps(out, indent=2))
-    print(f"wrote {ATLAS / 'crossarch_stats.json'}")
+    out_json.write_text(json.dumps(out, indent=2))
+    print(f"wrote {out_json}")
 
 
 if __name__ == "__main__":

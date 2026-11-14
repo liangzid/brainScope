@@ -50,6 +50,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--n-layers", type=int, default=None, help="Model MoE layers. Inferred from routing parquet if omitted.")
     p.add_argument("--n-experts", type=int, default=None, help="Experts per layer. Inferred if omitted.")
     p.add_argument("--dims", nargs="*", default=None, help="Subset of dimensions. Default: all 31.")
+    p.add_argument("--manifest", default=None,
+                   help="Manifest parquet override, e.g. manifest_final_v3.parquet.")
+    p.add_argument("--dims-file", default=None,
+                   help="Newline-separated dimension list overriding the default 31.")
     p.add_argument("--limit", type=int, default=None, help="Debug: first N units only.")
     return p.parse_args()
 
@@ -129,8 +133,12 @@ def main() -> None:
     )
     atlas_dir.mkdir(parents=True, exist_ok=True)
 
-    manifest = pd.read_parquet(MANIFEST_PATH)
-    dims = args.dims if args.dims else ALL_DIMS
+    manifest_path = Path(args.manifest) if args.manifest else MANIFEST_PATH
+    manifest = pd.read_parquet(manifest_path)
+    if args.dims_file:
+        dims = [line.strip() for line in Path(args.dims_file).read_text().splitlines() if line.strip()]
+    else:
+        dims = args.dims if args.dims else ALL_DIMS
     missing = [d for d in dims if d not in manifest.columns]
     if missing:
         raise SystemExit(f"dimensions absent from manifest: {missing}")

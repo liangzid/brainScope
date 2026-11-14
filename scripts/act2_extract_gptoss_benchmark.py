@@ -26,7 +26,10 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from brainscope.routing import extract_text_routing
 
 MODEL_ID = "/home/zi/data_brainScope/models/gpt-oss-20b"
-MANIFEST_PATH = Path.home() / "data_brainScope" / "benchmark_full" / "manifest_annotated.parquet"
+MANIFEST_PATH = Path.home() / "data_brainScope" / "benchmark_full" / "manifest_final_v3.parquet"
+# 2026-11-14: switched to the final-corpus manifest per 团长 (the 9,388
+# benchmark manifest is the old experiment version). Same OUT_DIR, so the
+# run resumes and extracts only the 3,050 new units.
 OUT_DIR = Path.home() / "data_brainScope" / "routing" / "gpt-oss-20b_benchmark_full"
 
 # REVIEW POINT (团长 decision 2026-10-06): lineup pivoted from gpt-oss-120b
