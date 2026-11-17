@@ -175,7 +175,10 @@ def find_moe_gates(model: nn.Module) -> Dict[int, nn.Module]:
             continue
         if not (hasattr(module, "weight") and hasattr(module, "top_k")
                 and hasattr(module, "hidden_dim")):
-            continue
+            # Gemma4TextRouter exposes proj + per_expert_scale instead.
+            if not (hasattr(module, "proj")
+                    and hasattr(module, "per_expert_scale")):
+                continue
         layer = int(match.group(1))
         if layer in routers and routers[layer] is not module:
             raise RuntimeError(f"multiple routers at layer {layer}")
@@ -270,6 +273,53 @@ class _BiasedGptOssTopKRouterForward:
         return self.hits / max(self.tokens_seen, 1)
 
 
+class _BiasedGemma4RouterForward:
+    """Reimplements Gemma4TextRouter.forward with a pre-TopK bias.
+
+    The stock router runs norm -> scale -> proj -> softmax -> topk ->
+    renormalize -> per_expert_scale, all inside forward, and the MoE
+    block keeps only (top_k_weights, top_k_index). The bias lands on the
+    proj scores before the softmax, the only true pre-TopK point.
+    2026-11-17, for the results3 cross-model lesion replication.
+    """
+
+    def __init__(self, router: nn.Module, expert_ids: torch.Tensor,
+                 beta: float):
+        self._orig = router.forward
+        self._norm = router.norm
+        self._proj_weight = router.proj.weight
+        self._scale = router.scale
+        self._scalar_root_size = router.scalar_root_size
+        self._per_expert_scale = router.per_expert_scale
+        self._top_k = int(router.config.top_k_experts)
+        self._ids = expert_ids
+        self._beta = beta
+        self.tokens_seen = 0
+        self.hits = 0
+
+    def __call__(self, hidden_states: torch.Tensor):
+        hidden_states = self._norm(hidden_states)
+        hidden_states = hidden_states * self._scale * self._scalar_root_size
+        logits = torch.nn.functional.linear(hidden_states, self._proj_weight)
+        if logits.shape[-1] <= int(self._ids.max()):
+            raise RuntimeError(
+                f"router logits have {logits.shape[-1]} entries but target "
+                f"expert id {int(self._ids.max())} requested")
+        logits[..., self._ids.to(logits.device)] += self._beta
+        probs = torch.softmax(logits, dtype=torch.float, dim=-1)
+        top_value, top_indices = torch.topk(probs, self._top_k, dim=-1)
+        top_value = top_value / top_value.sum(dim=-1, keepdim=True)
+        top_value = top_value * self._per_expert_scale[top_indices]
+        self.tokens_seen += top_indices.shape[0]
+        self.hits += int((top_indices[..., None] == self._ids.to(
+            top_indices.device)).any(-1).sum())
+        return probs.to(logits.dtype), top_value.to(logits.dtype), top_indices
+
+    @property
+    def hit_rate(self) -> float:
+        return self.hits / max(self.tokens_seen, 1)
+
+
 @contextmanager
 def install_logit_bias(model: nn.Module,
                        layer_map: Dict[int, List[int]],
@@ -288,11 +338,14 @@ def install_logit_bias(model: nn.Module,
             if layer not in gates:
                 raise KeyError(f"layer {layer} has no router gate")
             router = gates[layer]
-            for attr in ("weight", "hidden_dim", "top_k"):
-                if not hasattr(router, attr):
-                    raise RuntimeError(
-                        f"router at layer {layer} lacks {attr!r}; the "
-                        f"biased-forward replication does not apply")
+            use_gemma4 = hasattr(router, "proj") and hasattr(
+                router, "per_expert_scale")
+            if not use_gemma4:
+                for attr in ("weight", "hidden_dim", "top_k"):
+                    if not hasattr(router, attr):
+                        raise RuntimeError(
+                            f"router at layer {layer} lacks {attr!r}; the "
+                            f"biased-forward replication does not apply")
             ids = torch.tensor(sorted(expert_ids), dtype=torch.long)
             # gpt-oss: GptOssTopKRouter (class name / bias). Qwen unchanged.
             cls_name = type(router).__name__
@@ -302,6 +355,8 @@ def install_logit_bias(model: nn.Module,
             )
             if use_gptoss:
                 forward = _BiasedGptOssTopKRouterForward(router, ids, beta)
+            elif use_gemma4:
+                forward = _BiasedGemma4RouterForward(router, ids, beta)
             else:
                 forward = _BiasedTopKRouterForward(router, ids, beta)
             router.forward = forward            # type: ignore[method-assign]
