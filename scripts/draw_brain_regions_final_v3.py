@@ -49,7 +49,7 @@ N_TRANSITIONS = N_LAYERS - 1
 
 A4_W = 210 / 25.4
 A4_H = 297 / 25.4
-PAPER_BG = "#FCFCFA"
+PAPER_BG = "#FFFFFF"  # 2026-11-18 per 团长: pure white, was warm #FCFCFA
 INK = "#17212B"
 MUTED = "#64707D"
 GRID = "#D8DEE5"
@@ -717,6 +717,51 @@ def draw_network(ax, blocks_per_layer, layer_nodes, displayed):
     draw_expert_callouts(ax, layer_nodes, ys, x0, slot)
 
 
+LEGEND_SHORT = {
+    "temporal": "temporal",
+    "physical_embodiment": "embodiment",
+    "motivation_agency": "motivation",
+    "social": "social",
+    "tom": "theory of mind",
+    "emotion": "emotion",
+    "moral": "moral",
+    "perspective": "perspective",
+    "narrative_form": "narrative form",
+    "style": "style",
+    "creativity": "creativity",
+    "threat_suspense": "threat",
+    "safety_content": "safety content",
+    "reasoning": "reasoning",
+    "knowledge_worldmodel": "knowledge",
+    UNASSIGNED: "unassigned (grey)",
+}
+
+
+def draw_legend(ax):
+    """Category legend only: 16 system swatches in two rows.
+
+    2026-11-18 per 团长: no encoding keys (line width, dot size, ring)
+    in the legend. Those encodings are explained in the caption text.
+    """
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_axis_off()
+    ax.plot([0, 1], [0.97, 0.97], color=GRID, lw=0.55)
+
+    for idx, cat in enumerate(CATS):
+        row, col = divmod(idx, 8)
+        x = col * 0.125
+        y = 0.60 if row == 0 else 0.14
+        ax.add_patch(Rectangle(
+            (x, y - 0.17), 0.011, 0.40,
+            facecolor=CAT_COLORS[cat], edgecolor="none",
+        ))
+        ax.text(
+            x + 0.017, y + 0.03, LEGEND_SHORT[cat],
+            ha="left", va="center", fontsize=4.6, color=INK,
+        )
+
+
 def write_metrics(path: Path, stats, community, flows, displayed):
     with path.open("w", newline="") as f:
         writer = csv.writer(f)
@@ -752,13 +797,14 @@ def main():
         f"Rendering exact A4 page: {sum(map(len, blocks)):,} blocks, "
         f"{len(flows):,} candidate flows, {len(displayed):,} displayed flows"
     )
-    # 2026-11-18 per 团长: header (title + system cards), footer legend,
-    # and the in-panel header/footer text lines are removed. The network
-    # panel fills the page and the caption carries the explanation.
+    # 2026-11-18 per 团长: pure-white page, no title/cards header, one
+    # thin compact legend strip at the bottom, network fills the rest.
     fig = plt.figure(figsize=(A4_W, A4_H), facecolor=PAPER_BG)
-    network_ax = fig.add_axes([0.020, 0.006, 0.960, 0.988])
+    network_ax = fig.add_axes([0.020, 0.060, 0.960, 0.934])
+    legend_ax = fig.add_axes([0.020, 0.006, 0.960, 0.048])
 
     draw_network(network_ax, blocks, layer_nodes, displayed)
+    draw_legend(legend_ax)
 
     print(f"Saving {out_pdf}")
     fig.savefig(out_pdf, dpi=600, facecolor=PAPER_BG, edgecolor="none", bbox_inches=None, pad_inches=0)
