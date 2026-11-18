@@ -481,8 +481,10 @@ def compute_community_summary(blocks_per_layer):
 
 
 def layer_geometry():
-    x0, x1 = 0.105, 0.895
-    y_top, y_bottom = 0.972, 0.045
+    # 2026-11-18 per 团长: callouts moved in-panel, so the expert grid
+    # spans nearly the full width instead of the old central 79%.
+    x0, x1 = 0.035, 0.985
+    y_top, y_bottom = 0.972, 0.018
     ys = np.linspace(y_top, y_bottom, N_LAYERS)
     slot = (x1 - x0) / N_EXPERTS
     layer_step = abs(ys[1] - ys[0])
@@ -615,93 +617,71 @@ def draw_blocks_and_experts(ax, blocks_per_layer, layer_nodes, ys, x0, slot, blo
 
 
 def choose_representative_experts(layer_nodes):
-    """Choose the strongest positive expert for every cognitive system."""
+    """Strongest expert per cognitive system by |r|, sign kept.
+
+    2026-11-18: selection switched from r > 0 to |r| so negative
+    leaders (e.g. the formality expert at layer 3, r = -0.89) are also
+    annotated, as the caption claims.
+    """
     winners = {}
     for layer, nodes in enumerate(layer_nodes):
         for pos, node in enumerate(nodes):
             cat = node.get("pcat", "")
             pdim = node.get("pdim", "")
-            corr = float(node.get("r", {}).get(pdim, 0.0))
-            if cat in CAT_INDEX and corr > 0:
-                candidate = (corr, layer, pos, int(node["e"]), pdim)
+            corr = abs(float(node.get("r", {}).get(pdim, 0.0)))
+            if cat in CAT_INDEX and cat != UNASSIGNED and corr > 0:
+                candidate = (corr, layer, pos, pdim)
                 if cat not in winners or candidate[0] > winners[cat][0]:
                     winners[cat] = candidate
     return winners
 
 
-def spread_label_positions(labels, minimum_gap=0.105, lower=0.07, upper=0.94):
-    """Greedily separate annotation boxes while keeping them near their experts."""
-    labels = sorted(labels, key=lambda item: item["desired_y"])
-    if not labels:
-        return labels
-    labels[0]["label_y"] = max(lower, labels[0]["desired_y"])
-    for idx in range(1, len(labels)):
-        labels[idx]["label_y"] = max(labels[idx]["desired_y"], labels[idx - 1]["label_y"] + minimum_gap)
-    overflow = labels[-1]["label_y"] - upper
-    if overflow > 0:
-        for item in labels:
-            item["label_y"] -= overflow
-    if labels[0]["label_y"] < lower:
-        shift = lower - labels[0]["label_y"]
-        for item in labels:
-            item["label_y"] += shift
-    return labels
+N_ANNOTATED = 8
 
 
-def draw_expert_callouts(ax, layer_nodes, ys, x0, slot):
+def draw_expert_annotations(ax, layer_nodes, ys, x0, slot, layer_step):
+    """In-place, single-line labels at the strongest experts.
+
+    2026-11-18 per 团长: replaces the old margin callout boxes so the
+    expert grid spans the full page width. One short line per label
+    (dimension and r only, no layer/expert ids), top N_ANNOTATED
+    systems by |r|, alternating above/below the expert dot.
+    """
     winners = choose_representative_experts(layer_nodes)
-    lanes = {"left": [], "right": []}
-    for idx, cat in enumerate(CATS):
-        if cat not in winners:
-            continue
-        corr, layer, pos, expert, pdim = winners[cat]
-        side = "left" if idx % 2 == 0 else "right"
-        lanes[side].append({
-            "cat": cat,
-            "corr": corr,
-            "layer": layer,
-            "pos": pos,
-            "expert": expert,
-            "pdim": pdim,
-            "desired_y": float(ys[layer]),
-        })
-
-    for side in lanes:
-        for item in spread_label_positions(lanes[side]):
-            color = CAT_COLORS[item["cat"]]
-            target_x = x0 + (item["pos"] + 0.5) * slot
-            target_y = ys[item["layer"]]
-            label_x = 0.006 if side == "left" else 0.994
-            ha = "left" if side == "left" else "right"
-            text = (
-                f"L{item['layer']:02d} · E{item['expert']:03d}  "
-                f"{CAT_LABELS[item['cat']].replace(chr(10), ' ')}\n"
-                f"{dim_label(item['pdim'])}  r = {item['corr']:+.3f}"
-            )
-            ax.annotate(
-                text, xy=(target_x, target_y), xytext=(label_x, item["label_y"]),
-                ha=ha, va="center", fontsize=4.45, color=INK,
-                bbox=dict(
-                    boxstyle="round,pad=0.28,rounding_size=0.6",
-                    facecolor=lighten(color, 0.92), edgecolor=lighten(color, 0.24),
-                    linewidth=0.48, alpha=0.96,
-                ),
-                arrowprops=dict(
-                    arrowstyle="-", color=lighten(color, 0.25), lw=0.42,
-                    connectionstyle="arc3,rad=0.10" if side == "left" else "arc3,rad=-0.10",
-                ),
-                zorder=7,
-            )
+    top = sorted(winners.items(), key=lambda kv: -kv[1][0])[:N_ANNOTATED]
+    for k, (cat, (corr, layer, pos, pdim)) in enumerate(top):
+        color = CAT_COLORS[cat]
+        x = x0 + (pos + 0.5) * slot
+        y = ys[layer]
+        label_x = min(max(x, 0.12), 0.88)
+        dy = 2.4 * layer_step if k % 2 == 0 else -2.4 * layer_step
+        label_y = min(max(y + dy, 0.015), 0.985)
+        sign = float(layer_nodes[layer][pos]["r"].get(pdim, 0.0))
+        ax.annotate(
+            f"{dim_label(pdim)}  r = {sign:+.2f}",
+            xy=(x, y), xytext=(label_x, label_y),
+            ha="center", va="center", fontsize=4.8, color=INK,
+            bbox=dict(
+                boxstyle="round,pad=0.22,rounding_size=0.5",
+                facecolor="white", edgecolor=lighten(color, 0.35),
+                linewidth=0.45, alpha=0.92,
+            ),
+            arrowprops=dict(
+                arrowstyle="-", color=lighten(color, 0.30), lw=0.40,
+                shrinkA=1.5, shrinkB=1.5,
+            ),
+            zorder=7,
+        )
 
 
 def draw_layer_labels(ax, ys):
     for layer, y in enumerate(ys):
         if layer % 5 == 0 or layer == N_LAYERS - 1:
             ax.text(
-                0.075, y, f"L{layer:02d}", ha="right", va="center",
+                0.026, y, f"L{layer:02d}", ha="right", va="center",
                 fontsize=4.8, color=MUTED, fontweight="bold",
             )
-            ax.plot([0.080, 0.920], [y, y], color=GRID, lw=0.18, alpha=0.50, zorder=-0.1)
+            ax.plot([0.030, 0.990], [y, y], color=GRID, lw=0.18, alpha=0.50, zorder=-0.1)
 
 
 def draw_network(ax, blocks_per_layer, layer_nodes, displayed):
@@ -714,7 +694,7 @@ def draw_network(ax, blocks_per_layer, layer_nodes, displayed):
     draw_layer_labels(ax, ys)
     draw_flows(ax, displayed, blocks_per_layer, ys, x0, slot, block_h)
     draw_blocks_and_experts(ax, blocks_per_layer, layer_nodes, ys, x0, slot, block_h)
-    draw_expert_callouts(ax, layer_nodes, ys, x0, slot)
+    draw_expert_annotations(ax, layer_nodes, ys, x0, slot, layer_step)
 
 
 LEGEND_SHORT = {
@@ -722,43 +702,42 @@ LEGEND_SHORT = {
     "physical_embodiment": "embodiment",
     "motivation_agency": "motivation",
     "social": "social",
-    "tom": "theory of mind",
+    "tom": "ToM",
     "emotion": "emotion",
     "moral": "moral",
     "perspective": "perspective",
-    "narrative_form": "narrative form",
+    "narrative_form": "narrative",
     "style": "style",
     "creativity": "creativity",
     "threat_suspense": "threat",
-    "safety_content": "safety content",
+    "safety_content": "safety",
     "reasoning": "reasoning",
     "knowledge_worldmodel": "knowledge",
-    UNASSIGNED: "unassigned (grey)",
+    UNASSIGNED: "unassigned",
 }
 
 
 def draw_legend(ax):
-    """Category legend only: 16 system swatches in two rows.
+    """Category legend only: 16 system swatches in one dense row.
 
-    2026-11-18 per 团长: no encoding keys (line width, dot size, ring)
-    in the legend. Those encodings are explained in the caption text.
+    2026-11-18 per 团长: single row (the 2x8 grid read as sparse), no
+    encoding keys. Encodings are explained in the caption text.
     """
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.set_axis_off()
     ax.plot([0, 1], [0.97, 0.97], color=GRID, lw=0.55)
 
+    col_w = 1.0 / len(CATS)
     for idx, cat in enumerate(CATS):
-        row, col = divmod(idx, 8)
-        x = col * 0.125
-        y = 0.60 if row == 0 else 0.14
+        x = idx * col_w
         ax.add_patch(Rectangle(
-            (x, y - 0.17), 0.011, 0.40,
+            (x + 0.002, 0.22), 0.008, 0.44,
             facecolor=CAT_COLORS[cat], edgecolor="none",
         ))
         ax.text(
-            x + 0.017, y + 0.03, LEGEND_SHORT[cat],
-            ha="left", va="center", fontsize=4.6, color=INK,
+            x + 0.014, 0.44, LEGEND_SHORT[cat],
+            ha="left", va="center", fontsize=4.4, color=INK,
         )
 
 
@@ -798,10 +777,11 @@ def main():
         f"{len(flows):,} candidate flows, {len(displayed):,} displayed flows"
     )
     # 2026-11-18 per 团长: pure-white page, no title/cards header, one
-    # thin compact legend strip at the bottom, network fills the rest.
+    # dense single-row category legend at the bottom, in-panel expert
+    # annotations instead of margin callout boxes.
     fig = plt.figure(figsize=(A4_W, A4_H), facecolor=PAPER_BG)
-    network_ax = fig.add_axes([0.020, 0.060, 0.960, 0.934])
-    legend_ax = fig.add_axes([0.020, 0.006, 0.960, 0.048])
+    network_ax = fig.add_axes([0.012, 0.044, 0.976, 0.950])
+    legend_ax = fig.add_axes([0.012, 0.006, 0.976, 0.030])
 
     draw_network(network_ax, blocks, layer_nodes, displayed)
     draw_legend(legend_ax)
