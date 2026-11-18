@@ -480,65 +480,6 @@ def compute_community_summary(blocks_per_layer):
     }
 
 
-def draw_title(ax, model_name: str, narratives: int, n_dims: int):
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.set_axis_off()
-    ax.text(
-        0.0, 0.76, f"Computational Brain Atlas of {model_name}",
-        ha="left", va="center", fontsize=15.0, fontweight="bold", color=INK,
-    )
-    ax.text(
-        0.0, 0.30,
-        f"{narratives:,} narratives   →   {n_dims} cognitive dimensions   →   "
-        "expert co-routing   →   15 recurrent systems + unassigned grey stratum",
-        ha="left", va="center", fontsize=7.6, color=MUTED,
-    )
-    ax.plot([0, 1], [0.02, 0.02], color=GRID, lw=0.7, clip_on=False)
-
-
-def draw_summary_cards(ax, stats):
-    """Two rows of cards: 15 systems + the unassigned grey stratum."""
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.set_axis_off()
-    gap = 0.008
-    n_cols = 8
-    card_w = (1 - (n_cols - 1) * gap) / n_cols
-    card_h = 0.44
-    for idx, cat in enumerate(CATS):
-        row, col = divmod(idx, n_cols)
-        x = col * (card_w + gap)
-        y0 = 0.53 if row == 0 else 0.02
-        color = CAT_COLORS[cat]
-        lift = stats["lift"][idx, idx]
-        share = stats["shares"][idx]
-        dims = CAT_DIMS.get(cat, [])
-        detail = (f"{dim_label(dims[0])} · +{len(dims) - 1}" if len(dims) > 1
-                  else (dim_label(dims[0]) if dims else "max |r| < 0.30"))
-        ax.add_patch(FancyBboxPatch(
-            (x, y0), card_w, card_h,
-            boxstyle="round,pad=0.004,rounding_size=0.012",
-            facecolor=lighten(color, 0.91), edgecolor=lighten(color, 0.30),
-            linewidth=0.55,
-        ))
-        ax.add_patch(Rectangle((x, y0), 0.006, card_h, facecolor=color, edgecolor="none"))
-        ax.text(
-            x + 0.013, y0 + 0.315, CAT_LABELS[cat].replace("\n", " "),
-            ha="left", va="center", fontsize=4.6, fontweight="bold", color=INK,
-        )
-        ax.text(
-            x + 0.013, y0 + 0.175,
-            f"share {share * 100:.1f}%\nwithin-system lift {lift:.2f}×",
-            ha="left", va="center", fontsize=3.8, linespacing=1.22,
-            color="#33414E",
-        )
-        ax.text(
-            x + 0.013, y0 + 0.055, detail,
-            ha="left", va="center", fontsize=3.7, color=MUTED,
-        )
-
-
 def layer_geometry():
     x0, x1 = 0.105, 0.895
     y_top, y_bottom = 0.972, 0.045
@@ -763,32 +704,7 @@ def draw_layer_labels(ax, ys):
             ax.plot([0.080, 0.920], [y, y], color=GRID, lw=0.18, alpha=0.50, zorder=-0.1)
 
 
-def draw_network_header(ax, blocks_per_layer, community, n_flows, n_displayed):
-    text = (
-        f"{N_LAYERS} layers × {N_EXPERTS} experts "
-        f"({N_LAYERS * N_EXPERTS:,} expert-layer nodes)  ·  "
-        f"{sum(map(len, blocks_per_layer)):,} community blocks  ·  "
-        f"{community['n_communities']} recurrent regions  ·  "
-        f"{n_flows:,} candidate block flows → {n_displayed:,} shown"
-    )
-    ax.text(
-        0.5, 1.004, text, ha="center", va="bottom", fontsize=5.0, color=MUTED,
-        transform=ax.transAxes,
-    )
-    if community["largest"] is not None:
-        cat = community["largest_category"]
-        ax.text(
-            0.5, 0.006,
-            f"Largest recurrent region: community #{community['largest']}  ·  "
-            f"{community['largest_assignments']} expert-layer assignments  ·  "
-            f"present in {community['largest_layers']}/{N_LAYERS} layers  ·  "
-            f"dominant system: {CAT_LABELS.get(cat, cat).replace(chr(10), ' ')}",
-            ha="center", va="bottom", fontsize=4.5, color=MUTED,
-            transform=ax.transAxes,
-        )
-
-
-def draw_network(ax, blocks_per_layer, layer_nodes, displayed, community, n_flows):
+def draw_network(ax, blocks_per_layer, layer_nodes, displayed):
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.set_axis_off()
@@ -799,44 +715,6 @@ def draw_network(ax, blocks_per_layer, layer_nodes, displayed, community, n_flow
     draw_flows(ax, displayed, blocks_per_layer, ys, x0, slot, block_h)
     draw_blocks_and_experts(ax, blocks_per_layer, layer_nodes, ys, x0, slot, block_h)
     draw_expert_callouts(ax, layer_nodes, ys, x0, slot)
-    draw_network_header(ax, blocks_per_layer, community, n_flows, len(displayed))
-
-
-def draw_legend(ax):
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.set_axis_off()
-    ax.plot([0, 1], [0.96, 0.96], color=GRID, lw=0.65)
-
-    ax.text(0.0, 0.80, "COGNITIVE SYSTEM", fontsize=5.3, fontweight="bold", color=MUTED)
-    for idx, cat in enumerate(CATS):
-        row, col = divmod(idx, 4)
-        x = col * 0.185
-        y = 0.58 - row * 0.155
-        ax.add_patch(Rectangle((x, y), 0.014, 0.085, facecolor=CAT_COLORS[cat], edgecolor="none"))
-        ax.text(
-            x + 0.020, y + 0.042, CAT_LABELS[cat].replace("\n", " "),
-            ha="left", va="center", fontsize=4.4, color=INK,
-        )
-
-    ax.text(0.78, 0.80, "ROUTING STRENGTH", fontsize=5.3, fontweight="bold", color=MUTED)
-    line_specs = [
-        (0.78, "weak", 0.20, 0.16),
-        (0.85, "intermediate", 0.68, 0.40),
-        (0.92, "strongest", 1.75, 0.78),
-    ]
-    for x, label, width, alpha in line_specs:
-        ax.plot([x, x + 0.05], [0.58, 0.58], color="#3F79B7", lw=width, alpha=alpha, solid_capstyle="round")
-        ax.text(x + 0.025, 0.44, label, ha="center", va="center", fontsize=4.4, color=MUTED)
-
-    ax.scatter([0.79], [0.22], s=5, c=[CAT_COLORS["tom"]], linewidths=0)
-    ax.text(0.805, 0.22, "expert · size = |r|", ha="left", va="center", fontsize=4.4, color=MUTED)
-    ax.scatter([0.89], [0.22], s=8, facecolors="none", edgecolors="#BB3A43", linewidths=0.5)
-    ax.text(0.905, 0.22, "red ring = negative association", ha="left", va="center", fontsize=4.4, color=MUTED)
-    ax.text(
-        1.0, 0.00, "Routing lift is measured against target-system expert availability.",
-        ha="right", va="bottom", fontsize=4.1, color="#7B858F",
-    )
 
 
 def write_metrics(path: Path, stats, community, flows, displayed):
@@ -874,16 +752,13 @@ def main():
         f"Rendering exact A4 page: {sum(map(len, blocks)):,} blocks, "
         f"{len(flows):,} candidate flows, {len(displayed):,} displayed flows"
     )
+    # 2026-11-18 per 团长: header (title + system cards), footer legend,
+    # and the in-panel header/footer text lines are removed. The network
+    # panel fills the page and the caption carries the explanation.
     fig = plt.figure(figsize=(A4_W, A4_H), facecolor=PAPER_BG)
-    title_ax = fig.add_axes([0.055, 0.930, 0.890, 0.055])
-    cards_ax = fig.add_axes([0.055, 0.835, 0.890, 0.090])
-    network_ax = fig.add_axes([0.035, 0.126, 0.930, 0.697])
-    legend_ax = fig.add_axes([0.055, 0.025, 0.890, 0.085])
+    network_ax = fig.add_axes([0.020, 0.006, 0.960, 0.988])
 
-    draw_title(title_ax, args.model_name, args.narratives, args.n_dims)
-    draw_summary_cards(cards_ax, stats)
-    draw_network(network_ax, blocks, layer_nodes, displayed, community, len(flows))
-    draw_legend(legend_ax)
+    draw_network(network_ax, blocks, layer_nodes, displayed)
 
     print(f"Saving {out_pdf}")
     fig.savefig(out_pdf, dpi=600, facecolor=PAPER_BG, edgecolor="none", bbox_inches=None, pad_inches=0)
