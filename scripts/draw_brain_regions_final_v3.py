@@ -47,8 +47,14 @@ N_LAYERS = 40
 N_EXPERTS = 256
 N_TRANSITIONS = N_LAYERS - 1
 
-A4_W = 210 / 25.4
-A4_H = 297 / 25.4
+# 2026-11-18 per 团长: full-width figure. The paper text block is
+# 372pt x 552.69pt (sn-jnl); with includegraphics width=\textwidth and
+# height<=0.85\textheight, a canvas aspect of 263/210 = 1.252 makes the
+# WIDTH constraint bind, so the rendered figure spans 100% of the text
+# width at height ~164mm (same vertical budget as before, caption and
+# page number unaffected).
+FIG_W = 210 / 25.4
+FIG_H = 263 / 25.4
 PAPER_BG = "#FFFFFF"  # 2026-11-18 per 团长: pure white, was warm #FCFCFA
 INK = "#17212B"
 MUTED = "#64707D"
@@ -779,7 +785,7 @@ def main():
     # 2026-11-18 per 团长: pure-white page, no title/cards header, one
     # dense single-row category legend at the bottom, in-panel expert
     # annotations instead of margin callout boxes.
-    fig = plt.figure(figsize=(A4_W, A4_H), facecolor=PAPER_BG)
+    fig = plt.figure(figsize=(FIG_W, FIG_H), facecolor=PAPER_BG)
     network_ax = fig.add_axes([0.012, 0.044, 0.976, 0.950])
     legend_ax = fig.add_axes([0.012, 0.006, 0.976, 0.030])
 
