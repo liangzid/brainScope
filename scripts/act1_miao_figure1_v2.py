@@ -755,10 +755,10 @@ def build_figure(out_pdf: Path, out_png: Path, dpi: int = 300) -> None:
         (1, 1, draw_panel_e, (), "e"),
         (1, 2, draw_panel_f, (qwen,), "f"),
         (2, 0, draw_panel_g, (vectors,), "g"),
-        (2, 1, draw_panel_i, (vectors,), "i"),
+        (2, 1, draw_panel_i, (vectors,), "h"),
     ]
     for row, col, func, args, label in panels:
-        colspan = 2 if label == "i" else 1
+        colspan = 2 if label == "h" else 1
         ax = fig.add_subplot(gs[row, col : col + colspan])
         func(ax, *args)
         ax.text(
