@@ -153,9 +153,12 @@ def chat_prompts_for_premises(tokenizer) -> list:
         try:
             prompts.append(tokenizer.apply_chat_template(
                 [{"role": "user", "content": premise}],
+                tokenize=False, add_generation_prompt=True,
+                enable_thinking=False))
+        except TypeError:
+            prompts.append(tokenizer.apply_chat_template(
+                [{"role": "user", "content": premise}],
                 tokenize=False, add_generation_prompt=True))
-        except Exception:
-            prompts.append(premise)
     return prompts
 
 
