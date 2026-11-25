@@ -9,8 +9,10 @@ Produces two publication-quality PDFs:
 - fig_2_annotation_validation.pdf
   Panel a: LLM social_presence versus human social ratings (Miao2025).
   Panel b: per-narrative correlation forest plot with meta-analytic diamond.
-  Panel c: six-category block correlation heatmap (convergent and
-  discriminant validity) with a permutation test p-value.
+  (The v1 panel c, a six-category block correlation matrix computed on the
+  31-dimension corpus, was removed 2026-11-21: the correlation structure
+  of the 68-dimension taxonomy on the final corpus is reported by the
+  full heatmap figure instead.)
 
 Data sources (never mocked):
 - ~/data_brainScope/benchmark_full/manifest.parquet
@@ -536,11 +538,12 @@ def _plot_forest_panel(ax: plt.Axes, per_narrative_df: pd.DataFrame) -> None:
     ax.set_ylim(-1.0, len(narratives) + 0.55)
     p_str = "$p$ < 0.001" if meta_p < 0.001 else f"$p$ = {meta_p:.4f}"
     ax.set_title("Per-narrative agreement (n = 9 each)", fontsize=10.5, pad=6)
+    # Meta-analytic line at the foot of the per-row r-value column, inside
+    # the axes, so it no longer pushes the shared legend further down.
     ax.text(
-        0.5, -0.24,
-        f"meta $r$ = {meta_r:+.3f}, {p_str}",
-        transform=ax.transAxes, ha="center", va="top",
-        fontsize=9.5, color="#444444",
+        1.26, -0.55, f"meta $r$ = {meta_r:+.3f}, {p_str}",
+        va="center", ha="left", fontsize=8, color="#444444",
+        transform=ax.transData,
     )
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -615,23 +618,20 @@ def dim2cat() -> dict[str, str]:
 
 
 def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
-    """Assemble the three-panel annotation validation figure.
+    """Assemble the two-panel annotation validation figure.
 
-    Single-row 1x3 layout per 团长: panels a (scatter) and b (forest plot)
-    get roughly equal width on the left, panel c (block correlation heatmap)
-    takes the larger right share with horizontal category labels. The legend
-    is anchored below the canvas on purpose: savefig uses a tight bounding
+    Two panels per the 2026-11-21 revision: a (scatter) and b (forest
+    plot) side by side. The canvas is sized so that rendered at journal
+    textwidth the fonts read close to the caption size. The legend is
+    anchored below the canvas on purpose: savefig uses a tight bounding
     box, so it is included in the output without squeezing the axes.
-    REVIEW: confirm panel proportions and fonts at the final journal scale.
     """
-    fig = plt.figure(figsize=(8.4, 3.3))
-    ax_a = fig.add_axes([0.065, 0.270, 0.255, 0.620])
-    ax_b = fig.add_axes([0.395, 0.270, 0.240, 0.620])
-    ax_c = fig.add_axes([0.700, 0.270, 0.260, 0.620])
+    fig = plt.figure(figsize=(6.2, 3.0))
+    ax_a = fig.add_axes([0.095, 0.170, 0.375, 0.705])
+    ax_b = fig.add_axes([0.565, 0.170, 0.360, 0.705])
 
     _plot_scatter_panel(ax_a, data["scatter"], data["correlations"])
     _plot_forest_panel(ax_b, data["per_narrative"])
-    _plot_block_heatmap_panel(ax_c, data["block"], data["corr_matrix"])
 
     narrative_handles = [
         Line2D(
@@ -644,14 +644,13 @@ def _build_validation_figure(data: dict[str, pd.DataFrame]) -> plt.Figure:
     fig.legend(
         narrative_handles,
         [f"N. {i + 1}" for i in range(8)],
-        loc="lower center", bbox_to_anchor=(0.5, -0.09),
+        loc="upper center", bbox_to_anchor=(0.5, -0.035),
         ncol=8, frameon=False, fontsize=8.5,
         handlelength=1.0, handletextpad=0.4, columnspacing=1.2,
     )
 
     _panel_label(ax_a, "a", y_offset=0.055)
     _panel_label(ax_b, "b", y_offset=0.055)
-    _panel_label(ax_c, "c", y_offset=0.055)
     return fig
 
 

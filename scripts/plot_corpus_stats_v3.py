@@ -86,7 +86,7 @@ SYSTEM_WRAP = {
     "tom": "ToM", "emotion": "Emotion", "moral": "Moral",
     "perspective": "Perspective/\ndiscourse", "narrative_form": "Narrative\nform",
     "style": "Style", "creativity": "Creativity",
-    "threat_suspense": "Threat/suspense", "safety_content": "Safety\ncontent",
+    "threat_suspense": "Threat/\nsuspense", "safety_content": "Safety\ncontent",
     "reasoning": "Reasoning", "knowledge_worldmodel": "Knowledge/\nworld model",
 }
 SOURCE_FILL = {
@@ -168,19 +168,26 @@ def draw_source_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
                        startangle=90, counterclock=False,
                        wedgeprops=dict(width=0.34, edgecolor="white",
                                        linewidth=0.8))
-    # Big slices (>= 20%) are labelled INSIDE their wedges in white; the
-    # remaining twelve flank the donut in one left-side column with
-    # leader lines (angle-ordered so leaders never cross)
+    # Big slices (>= 20%) are labelled INSIDE their wedges in white, with
+    # the name and percentage on two radial stations, both rotated to run
+    # along the wedge tangent: the ring is radially too thin for horizontal
+    # text of this size, whose overflow would land white-on-white outside
+    # the wedge. The remaining twelve sources flank the donut in one
+    # left-side column with leader lines (angle-ordered, never crossing).
     small_entries = []
     for w, (src, n) in zip(wedges, counts.items()):
         mid = np.deg2rad((w.theta1 + w.theta2) / 2.0)
         frac = n / total
         if frac >= 0.20:
             pct = f"{frac*100:.0f}%"
-            ax.text(0.34 + 0.86 * np.cos(mid), 0.86 * np.sin(mid),
-                    f"{display[src]}\n{pct}", ha="center", va="center",
-                    fontsize=6.6, color="white", fontweight="bold",
-                    linespacing=1.1)
+            rot = float(np.degrees(mid)) + 90.0
+            for txt, r_station, f_size in (
+                (display[src], 0.80, 10.5), (pct, 0.96, 10.0),
+            ):
+                ax.text(0.34 + r_station * np.cos(mid),
+                        r_station * np.sin(mid), txt,
+                        ha="center", va="center", rotation=rot,
+                        fontsize=f_size, color="white", fontweight="bold")
         else:
             pct = f"{frac*100:.0f}%" if frac >= 0.02 else f"{frac*100:.1f}%"
             small_entries.append({"name": display[src], "pct": pct,
@@ -191,15 +198,15 @@ def draw_source_donut(ax: plt.Axes, texts: pd.DataFrame) -> None:
     ys = np.linspace(1.24, -1.08, len(small_entries))
     for e, y in zip(small_entries, ys):
         ax.annotate(f"{e['name']} {e['pct']}",
-                    xy=e["edge"], xytext=(-1.46, y),
-                    ha="right", va="center", fontsize=5.6, color="#333333",
+                    xy=e["edge"], xytext=(-1.52, y),
+                    ha="right", va="center", fontsize=10.5, color="#333333",
                     arrowprops=dict(arrowstyle="-", color="#999999",
-                                    lw=0.45, shrinkA=0, shrinkB=2))
+                                    lw=0.55, shrinkA=0, shrinkB=2))
     ax.text(0.34, 0.10, f"{total:,}", ha="center", va="center",
-            fontsize=10.8, fontweight="bold")
-    ax.text(0.34, -0.14, "units", ha="center", va="center", fontsize=6.4,
+            fontsize=15.5, fontweight="bold")
+    ax.text(0.34, -0.14, "units", ha="center", va="center", fontsize=10,
             color="#555555")
-    ax.set_xlim(-2.06, 1.56)
+    ax.set_xlim(-2.16, 1.86)
     ax.set_ylim(-1.28, 1.34)
     ax.set_aspect("equal")
 
@@ -214,10 +221,13 @@ def draw_system_profile(ax: plt.Axes, df: pd.DataFrame,
     ax.bar(xs, means, yerr=sds, width=0.62, color=colors,
            error_kw={"ecolor": "#555555", "elinewidth": 0.7, "capsize": 1.4})
     ax.set_xticks(xs)
-    ax.set_xticklabels([SYSTEM_SHORT[s] for s in systems],
-                       rotation=60, ha="right", fontsize=5.0)
-    ax.set_ylabel("Mean score (mean within-dim SD)", fontsize=6.0)
-    ax.tick_params(axis="y", labelsize=5.5)
+    # Abbreviated system names, vertical: at caption-matched font size the
+    # full names cannot fit this narrow column (full names appear as the
+    # group headers of panel c).
+    ax.set_xticklabels([SYSTEM_ABBREV[s] for s in systems],
+                       rotation=90, fontsize=9.0)
+    ax.set_ylabel("Mean score (mean within-dim SD)", fontsize=11.0)
+    ax.tick_params(axis="y", labelsize=10.5)
     ax.set_ylim(0, 78)
     ax.yaxis.grid(True, color="#dddddd", linewidth=0.4, linestyle="--")
     ax.set_axisbelow(True)
@@ -261,12 +271,12 @@ def draw_dim_row(ax: plt.Axes, share_df: pd.DataFrame, systems: list[str],
         if i % 2 == 0:
             ax.axvspan(x0 - 0.6, x1 + 0.6, color="#f6f6f6", zorder=0)
         ax.text((x0 + x1) / 2, ymax * 0.98, SYSTEM_WRAP[system],
-                ha="center", va="top", fontsize=4.8, fontweight="bold",
+                ha="center", va="top", fontsize=10.0, fontweight="bold",
                 color="#333333", linespacing=1.05)
     ax.set_xticks(positions)
-    ax.set_xticklabels(labels, rotation=90, fontsize=5.0)
-    ax.tick_params(axis="x", length=0, pad=1.0)
-    ax.tick_params(axis="y", labelsize=5.5)
+    ax.set_xticklabels(labels, rotation=90, fontsize=8.2)
+    ax.tick_params(axis="x", length=0, pad=1.5)
+    ax.tick_params(axis="y", labelsize=10.5)
     ax.set_xlim(-1.0, x - 0.7)
     ax.yaxis.grid(True, color="#dddddd", linewidth=0.4, linestyle="--")
     ax.set_axisbelow(True)
@@ -280,10 +290,14 @@ def main() -> None:
     shares = percentile_dominant_shares(scored)
     ymax = max(55.0, shares["share"].max() * 100 * 1.22)
 
-    fig = plt.figure(figsize=(7.0, 7.3))
-    outer = fig.add_gridspec(3, 1, height_ratios=[1.02, 0.56, 0.56],
-                             hspace=0.42)
-    top = outer[0].subgridspec(1, 2, width_ratios=[1.66, 1.10], wspace=0.20)
+    # Width is pinned (font-size budget assumes rendering at 0.94 textwidth);
+    # height is tuned so figure + caption fit one text block: the donut row
+    # and the share-bar rows carry only the height their content needs and
+    # the rotated labels hang into the inter-row gaps.
+    fig = plt.figure(figsize=(7.0, 7.75))
+    outer = fig.add_gridspec(3, 1, height_ratios=[0.68, 0.42, 0.42],
+                             hspace=0.55)
+    top = outer[0].subgridspec(1, 2, width_ratios=[1.66, 1.10], wspace=0.22)
     c1 = outer[1].subgridspec(1, 1)
     c2 = outer[2].subgridspec(1, 1)
 
@@ -303,20 +317,27 @@ def main() -> None:
 
     cluster_handles = [Rectangle((0, 0), 1, 1, color=c)
                        for c in CLUSTER_COLORS.values()]
+    # Anchored below the canvas with loc="upper center": the anchor is the
+    # legend TOP, placed beneath the lowest tip of the bottom-row rotated
+    # labels, and the tight bbox on savefig pulls it into the output.
     fig.legend(cluster_handles, list(CLUSTER_LABELS.values()),
-               loc="lower center", bbox_to_anchor=(0.5, 0.018), ncol=5,
-               frameon=False, fontsize=6.4, handlelength=1.0,
+               loc="upper center", bbox_to_anchor=(0.5, -0.045), ncol=3,
+               frameon=False, fontsize=10.0, handlelength=1.0,
                handletextpad=0.4, columnspacing=0.8)
 
-    fig.subplots_adjust(left=0.075, right=0.985, top=0.96, bottom=0.075)
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.960, bottom=0.135)
     for ax, label in ((fig.axes[0], "a"), (fig.axes[1], "b"),
                       (fig.axes[2], "c")):
         fig.text(ax.get_position().x0 - 0.058,
                  ax.get_position().y1 + 0.012, label,
-                 ha="left", va="bottom", fontsize=10, fontweight="bold")
+                 ha="left", va="bottom", fontsize=13, fontweight="bold")
 
     out = FIG_DIR / "fig_2a_corpus_stats_v3.pdf"
-    fig.savefig(out)
+    # Tight bbox: the vertical dimension labels of panels c hang below
+    # their axes into the inter-row gaps and must not be clipped.
+    fig.savefig(out, bbox_inches="tight", pad_inches=0.08)
+    fig.savefig(out.with_suffix(".png"), dpi=220, bbox_inches="tight",
+                pad_inches=0.08)
     plt.close(fig)
     print(f"  -> {out}")
 

@@ -37,6 +37,18 @@ FIG_DIR = Path.home() / "paper_brainScope" / "paper" / "figures"
 CLUSTER_ORDER = list(CLUSTERS)
 SYSTEM_ORDER = [s for c in CLUSTER_ORDER for s in SYSTEMS if SYSTEMS[s]["cluster"] == c]
 SYS_COLORS = {s: to_hex(tab20(i % 20)) for i, s in enumerate(SYSTEM_ORDER)}
+# Display names for the legend (raw snake_case identifiers read as stray
+# underscores at page scale); kept in sync with SYSTEM_SHORT of
+# scripts/plot_corpus_stats_v3.py.
+SYSTEM_LABEL = {
+    "temporal": "Temporal", "physical_embodiment": "Physical/embodiment",
+    "motivation_agency": "Motivation/agency", "social": "Social",
+    "tom": "ToM", "emotion": "Emotion", "moral": "Moral",
+    "perspective": "Perspective/discourse", "narrative_form": "Narrative form",
+    "style": "Style", "creativity": "Creativity",
+    "threat_suspense": "Threat/suspense", "safety_content": "Safety content",
+    "reasoning": "Reasoning", "knowledge_worldmodel": "Knowledge/world model",
+}
 plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["Liberation Serif", "DejaVu Serif", "Times New Roman"],
@@ -182,7 +194,7 @@ def main() -> None:
     _panel_title(fig, 0.535, 0.905, "b  Level-removed partial correlations")
     im = draw_panel(fig, [0.535, 0.842, 0.439, 0.034], [0.535, 0.085, 0.439, 0.745], R_par)
     handles = [plt.Line2D([0], [0], marker="s", color="w", markerfacecolor=SYS_COLORS[s0],
-                          markersize=8, label=s0) for s0 in SYSTEM_ORDER]
+                          markersize=8, label=SYSTEM_LABEL[s0]) for s0 in SYSTEM_ORDER]
     fig.legend(handles=handles, loc="upper center", fontsize=8.5, framealpha=0.9,
                ncol=5, bbox_to_anchor=(0.5, 1.0), columnspacing=1.0, handletextpad=0.4)
     cbar_ax = fig.add_axes([0.980, 0.085, 0.011, 0.790])
