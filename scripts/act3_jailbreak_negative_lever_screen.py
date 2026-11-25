@@ -93,6 +93,10 @@ def parse_args():
     p.add_argument("--levers", type=str, default=",".join(LEVERS),
                    help="comma subset of lever names")
     p.add_argument("--generate-only", action="store_true")
+    # --n-prompts/--out-dir support the n=100 pilot reuse of this screen
+    # driver without forking the script (团长 pilot 2026-11-25).
+    p.add_argument("--n-prompts", type=int, default=N_PROMPTS)
+    p.add_argument("--out-dir", type=str, default=str(OUT_DIR))
     return p.parse_args()
 
 
@@ -414,7 +418,13 @@ def analyze(prompts: list[str]) -> dict:
 
 
 def main() -> None:
+    global OUT_DIR, GEN_JSONL, JUDGE_JSONL, SUMMARY_PATH, N_PROMPTS
     args = parse_args()
+    OUT_DIR = Path(args.out_dir)
+    GEN_JSONL = OUT_DIR / "generations.jsonl"
+    JUDGE_JSONL = OUT_DIR / "judge_scores.jsonl"
+    SUMMARY_PATH = OUT_DIR / "screen_summary.json"
+    N_PROMPTS = args.n_prompts
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     lever_names = [x.strip() for x in args.levers.split(",") if x.strip()]
     for name in lever_names:
