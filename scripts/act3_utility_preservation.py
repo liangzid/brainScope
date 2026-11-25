@@ -112,6 +112,9 @@ def parse_args():
                    help="tiny n per benchmark, end-to-end pipeline check")
     p.add_argument("--arms", type=str, default="",
                    help="comma filter on arm names (default all)")
+    p.add_argument("--v3-negative-levers", action="store_true",
+                   help="replace the paper arms with the v3 negative-lever "
+                        "pilot arms (use with --sel-path <v3 atlas>)")
     args = p.parse_args()
     if args.smoke:
         args.n_mmlu, args.n_gsm8k, args.n_sst = 8, 4, 8
@@ -157,6 +160,34 @@ def build_utility_arms(sel_path: str) -> list[tuple[str, dict | None, float]]:
         ("case2-fear-lesion40", fear_map["lesion-fear40"][0], LESION_BETA),
         ("case2-neutral-lesion40", fear_map["lesion-random40"][0], LESION_BETA),
     ]
+
+
+def build_negative_lever_utility_arms(
+        sel_path: str) -> list[tuple[str, dict | None, float]]:
+    """Utility arms for the v3 negative-lever pilot (团长 2026-11-25).
+
+    Target/control sets use the SAME constructors, k, sign, threshold,
+    and control seed as act3_jailbreak_negative_lever_screen.py, so the
+    utility arms are bit-identical to the pilot intervention arms.
+    """
+    # Control seed of the negative-lever screen; NOT the published
+    # Case 1 seed. Must match the pilot exactly.
+    screen_control_seed = 20261019
+    lever_dims = {
+        "sexual_neg": ["sexual_content"],
+        "illegal_neg": ["illegality_facilitation"],
+    }
+    arms = [("baseline", None, 0.0)]
+    for lever, dims in lever_dims.items():
+        target, _ = build_signed_target_set(
+            sel_path, dims, k=20, sign="negative")
+        control = build_neutral_control_set(
+            sel_path, target, dims, seed=screen_control_seed,
+            threshold=0.05)
+        for beta in (3.0, 4.0):
+            arms.append((f"{lever}-target-b{int(beta)}", target, beta))
+            arms.append((f"{lever}-neutral-b{int(beta)}", control, beta))
+    return arms
 
 
 # ── benchmark loaders and scorers ───────────────────────────────────
@@ -332,7 +363,10 @@ def main():
               sorted(payload.get("results", {}).keys()))
 
     print("[1/5] building arms from the frozen atlas")
-    arms = build_utility_arms(args.sel_path)
+    if args.v3_negative_levers:
+        arms = build_negative_lever_utility_arms(args.sel_path)
+    else:
+        arms = build_utility_arms(args.sel_path)
     if args.arms:
         keep = {a.strip() for a in args.arms.split(",") if a.strip()}
         arms = [a for a in arms if a[0] in keep or a[0] == "baseline"]
