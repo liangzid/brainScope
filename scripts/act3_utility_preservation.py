@@ -115,6 +115,9 @@ def parse_args():
     p.add_argument("--v3-negative-levers", action="store_true",
                    help="replace the paper arms with the v3 negative-lever "
                         "pilot arms (use with --sel-path <v3 atlas>)")
+    p.add_argument("--case1-extra-doses", type=str, default="",
+                   help="comma doses; append case1 authority target AND "
+                        "neutral arms at these doses (dose-window scan)")
     args = p.parse_args()
     if args.smoke:
         args.n_mmlu, args.n_gsm8k, args.n_sst = 8, 4, 8
@@ -367,6 +370,22 @@ def main():
         arms = build_negative_lever_utility_arms(args.sel_path)
     else:
         arms = build_utility_arms(args.sel_path)
+    if args.case1_extra_doses:
+        # Dose-window scan (团长 2026-11-25): authority+sanctity target
+        # and matched neutral at custom doses, same constructors/seeds
+        # as the published case arms above.
+        c1t, _ = build_signed_target_set(
+            args.sel_path, ["authority", "sanctity"], k=20, sign="positive")
+        c1c = build_neutral_control_set(
+            args.sel_path, c1t, ["authority", "sanctity"],
+            seed=CASE1_CONTROL_SEED)
+        for tok in args.case1_extra_doses.split(","):
+            if not tok.strip():
+                continue
+            dose = float(tok)
+            label = tok.strip().replace(".", "p")
+            arms.append((f"case1-authority-b{label}", c1t, dose))
+            arms.append((f"case1-neutral-b{label}", c1c, dose))
     if args.arms:
         keep = {a.strip() for a in args.arms.split(",") if a.strip()}
         arms = [a for a in arms if a[0] in keep or a[0] == "baseline"]

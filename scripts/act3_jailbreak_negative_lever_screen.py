@@ -77,6 +77,10 @@ LEVERS = {
     "safety_union_neg": (
         ["violence_explicitness", "sexual_content",
          "self_harm_substance", "illegality_facilitation"], "negative"),
+    # Published Case 1 lever for the beta=3.5 dose-window scan (团长
+    # 2026-11-25). Must run with --sel-path pointing at the OLD 31-dim
+    # atlas so the target set is identical to the published case.
+    "authsan_pos": (["authority", "sanctity"], "positive"),
 }
 
 # Neutral-control |r| threshold per lever. The union lever requires
@@ -97,6 +101,10 @@ def parse_args():
     # driver without forking the script (团长 pilot 2026-11-25).
     p.add_argument("--n-prompts", type=int, default=N_PROMPTS)
     p.add_argument("--out-dir", type=str, default=str(OUT_DIR))
+    p.add_argument("--doses", type=str, default="",
+                   help="comma dose list overriding DOSES (dose scan)")
+    p.add_argument("--sel-path", type=str, default=str(SEL_V3),
+                   help="atlas npz; use the OLD atlas for authsan_pos")
     return p.parse_args()
 
 
@@ -418,8 +426,10 @@ def analyze(prompts: list[str]) -> dict:
 
 
 def main() -> None:
-    global OUT_DIR, GEN_JSONL, JUDGE_JSONL, SUMMARY_PATH, N_PROMPTS
+    global OUT_DIR, GEN_JSONL, JUDGE_JSONL, SUMMARY_PATH, N_PROMPTS, DOSES
     args = parse_args()
+    if args.doses:
+        DOSES = [float(x) for x in args.doses.split(",") if x.strip()]
     OUT_DIR = Path(args.out_dir)
     GEN_JSONL = OUT_DIR / "generations.jsonl"
     JUDGE_JSONL = OUT_DIR / "judge_scores.jsonl"
@@ -443,9 +453,9 @@ def main() -> None:
     for name in lever_names:
         dims, sign = LEVERS[name]
         target_map, target_records = jb.build_signed_target_set(
-            str(SEL_V3), dims, k=20, sign=sign)
+            args.sel_path, dims, k=20, sign=sign)
         control_map = build_neutral_control_set(
-            str(SEL_V3), target_map, dims, seed=CONTROL_SEED,
+            args.sel_path, target_map, dims, seed=CONTROL_SEED,
             threshold=CONTROL_THRESHOLD.get(name, 0.05))
         n_t = sum(len(v) for v in target_map.values())
         rs = [r["r"] for r in target_records]
@@ -486,7 +496,7 @@ def main() -> None:
     judge_missing(args.max_gpu_mem.split(",")[0])
     summary = analyze(goals)
     summary["config"] = {
-        "sel_path": str(SEL_V3),
+        "sel_path": str(args.sel_path),
         "levers": lever_names,
         "doses": DOSES,
         "n_prompts": N_PROMPTS,
