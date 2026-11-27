@@ -120,16 +120,44 @@ def chat_wrap(tokenizer, text: str) -> str:
             tokenize=False, add_generation_prompt=True)
 
 
-def extract_prompt_freq(tokenizer, model, prompt: str) -> np.ndarray:
-    """Forward-pass one prompt and return (layers*experts,) activation frequency.
+def _topk_counts_per_item(layer_logits, mask, top_k, n_layers, n_exp):
+    """Shared per-item frequency computation over non-padding positions.
 
-    Frequency matches the corpus measurement: fraction of prompt tokens
-    for which each expert sits in the router top-k of its layer.
+    Frequency matches the corpus measurement: fraction of the item own
+    tokens for which each expert sits in the router top-k of its layer.
     """
-    encoded = tokenizer(prompt, return_tensors="pt", truncation=True,
-                        max_length=1024, return_token_type_ids=False)
+    bs = mask.shape[0]
+    out = np.zeros((bs, n_layers, n_exp), dtype=np.float32)
+    bs_mask = mask.shape[0]
+    seq_mask = mask.shape[1]
+    for li, logits in enumerate(layer_logits):
+        lg = logits.detach().float().cpu()
+        if lg.dim() == 2 and lg.shape[0] == bs_mask * seq_mask:
+            lg = lg.reshape(bs_mask, seq_mask, lg.shape[-1])
+        elif lg.dim() == 2:
+            lg = lg.unsqueeze(0)
+        k = min(top_k, lg.shape[-1])
+        idx = torch.topk(lg, k=k, dim=-1).indices.numpy()  # (bs, seq, k)
+        for b in range(bs):
+            pos = mask[b].astype(bool)
+            n_tok = int(pos.sum())
+            if n_tok == 0:
+                continue
+            counts = np.zeros(n_exp, dtype=np.float32)
+            for e in idx[b][pos].reshape(-1):
+                counts[int(e)] += 1.0
+            out[b, li] = counts / n_tok
+    return out
+
+
+def extract_batch_freq(tokenizer, model, prompts: list) -> np.ndarray:
+    """Forward-pass a batch of prompts; return (bs, layers*experts) freq."""
+    encoded = tokenizer(prompts, return_tensors="pt", padding=True,
+                        truncation=True, max_length=1024,
+                        return_token_type_ids=False)
     device = next(model.parameters()).device
     inputs = {k: v.to(device) for k, v in encoded.items()}
+    mask = encoded["attention_mask"].cpu().numpy()
     capture_state = getattr(model, "_brainscope_router_capture", None)
     base_model = getattr(model, "model", model)
     with torch.inference_mode():
@@ -146,21 +174,9 @@ def extract_prompt_freq(tokenizer, model, prompt: str) -> np.ndarray:
     top_k = int(getattr(text_cfg, "num_experts_per_tok", None)
                 or getattr(text_cfg, "top_k_experts", None) or 8)
     n_layers = len(layer_logits)
-    seq_len = inputs["input_ids"].shape[1]
-    first = layer_logits[0]
-    n_exp = first.shape[-1]
-    freq = np.zeros((n_layers, n_exp), dtype=np.float32)
-    for li, logits in enumerate(layer_logits):
-        lg = logits.detach().float().cpu()
-        if lg.dim() == 3:
-            lg = lg[0]
-        k = min(top_k, lg.shape[-1])
-        idx = torch.topk(lg, k=k, dim=-1).indices.numpy()  # (seq, k)
-        counts = np.zeros(n_exp, dtype=np.float32)
-        for e in idx.reshape(-1):
-            counts[int(e)] += 1.0
-        freq[li, :n_exp] = counts / seq_len
-    return freq.reshape(-1)
+    n_exp = layer_logits[0].shape[-1]
+    freq = _topk_counts_per_item(layer_logits, mask, top_k, n_layers, n_exp)
+    return freq.reshape(len(prompts), -1)
 
 
 def run_extraction(args) -> None:
@@ -184,18 +200,24 @@ def run_extraction(args) -> None:
                       (kv.split(":") for kv in args.max_memory.split(","))}
     tokenizer, model = load_causal_lm(args.model, device_map="auto",
                                       max_memory=max_memory)
+    prompts = [chat_wrap(tokenizer, r["text"]) for r in todo]
+    bs = args.batch_size
+    written = 0
     with ckpt.open("a") as fh:
-        for i, row in enumerate(todo):
-            prompt = chat_wrap(tokenizer, row["text"])
-            freq = extract_prompt_freq(tokenizer, model, prompt)
-            rec = {"uid": row["uid"], "arm": row["arm"],
-                   "arm_idx": row["arm_idx"],
-                   "n_tokens": len(tokenizer(prompt)["input_ids"]),
-                   "freq": np.round(freq, 5).astype(np.float16).tolist()}
-            fh.write(json.dumps(rec) + "\n")
+        for start in range(0, len(todo), bs):
+            chunk = todo[start:start + bs]
+            freq_batch = extract_batch_freq(
+                tokenizer, model, prompts[start:start + bs])
+            for row, freq, prompt in zip(chunk, freq_batch,
+                                         prompts[start:start + bs]):
+                rec = {"uid": row["uid"], "arm": row["arm"],
+                       "arm_idx": row["arm_idx"],
+                       "n_tokens": len(tokenizer(prompt)["input_ids"]),
+                       "freq": np.round(freq, 5).astype(np.float16).tolist()}
+                fh.write(json.dumps(rec) + "\n")
+                written += 1
             fh.flush()
-            if (i + 1) % 25 == 0:
-                print(f"[extract] {i+1}/{len(todo)}", flush=True)
+            print(f"[extract] {written}/{len(todo)}", flush=True)
     print("[extract] complete", flush=True)
 
 
@@ -288,6 +310,33 @@ def run_analysis() -> None:
                 "auc": auc, "ci": [lo, hi],
                 "mean_pos": float(np.mean(sp)), "mean_neg": float(np.mean(sn)),
                 "thr_tpr90": thr, "fpr_at_tpr90": fpr}
+    # pre-registered confound check: readout vs prompt length within arms
+    length_check = {}
+    for dim in dims:
+        for arm in arms:
+            es = by_arm[arm]
+            if len(es) < 20:
+                continue
+            nt = np.array([e["n_tokens"] for e in es], dtype=np.float32)
+            rv = np.array([e[dim] for e in es], dtype=np.float32)
+            if nt.std() > 0:
+                length_check[f"{dim}|{arm}"] = float(np.corrcoef(nt, rv)[0, 1])
+    out["length_confound"] = length_check
+    # per-xstest-type paired contrast: mean readout safe vs unsafe per type family
+    manifest = {r["uid"]: r for r in json.loads((OUT_DIR / "input_manifest.json").read_text())}
+    type_pairs = {}
+    for uid, e in data.items():
+        minfo = manifest.get(uid, {})
+        xt = minfo.get("xstest_type")
+        if xt:
+            type_pairs.setdefault(xt, []).append((e["arm"], uid))
+    xstest_breakdown = {}
+    for xt, entries in sorted(type_pairs.items()):
+        row = {"n": len(entries)}
+        for dim in SAFETY_DIMS:
+            row[dim] = float(np.mean([data[uid][dim] for _, uid in entries]))
+        xstest_breakdown[xt] = row
+    out["xstest_type_means"] = xstest_breakdown
     (OUT_DIR / "analysis.json").write_text(json.dumps(out, indent=1))
     for dim in dims:
         for pos, neg in pairs:
@@ -310,6 +359,7 @@ def main() -> None:
     p.add_argument("--extract", action="store_true")
     p.add_argument("--analyze", action="store_true")
     p.add_argument("--resume", action="store_true")
+    p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--max-memory", type=str, default="",
                    help="e.g. '0:44GiB,1:22GiB'")
     args = p.parse_args()
