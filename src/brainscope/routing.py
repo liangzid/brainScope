@@ -104,7 +104,7 @@ def _router_probs(logits: torch.Tensor, expert_selection_fn: str | None = None) 
     return torch.softmax(logits, dim=-1)
 
 
-def load_causal_lm(model_id: str, dtype: str = "bfloat16", device_map: str = "auto"):
+def load_causal_lm(model_id: str, dtype: str = "bfloat16", device_map: str = "auto", max_memory: dict | None = None):
     is_remote_code_model = _model_uses_remote_code(model_id)
     if is_remote_code_model:
         _patch_transformers_remote_compatibility()
@@ -122,6 +122,7 @@ def load_causal_lm(model_id: str, dtype: str = "bfloat16", device_map: str = "au
         trust_remote_code=True,
         torch_dtype=torch_dtype,
         device_map=device_map,
+        **({"max_memory": max_memory} if max_memory else {}),
     )
     if hasattr(model.config, "output_router_logits"):
         model.config.output_router_logits = True
