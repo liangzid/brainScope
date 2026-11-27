@@ -78,8 +78,26 @@ def run_extraction(arch: str, batch_size: int, max_memory: str | None,
     if max_memory:
         mm = {int(k): v for k, v in
               (kv.split(":") for kv in max_memory.split(","))}
-    tokenizer, model = load_causal_lm(cfg["model"], device_map="auto",
-                                      max_memory=mm)
+    if arch == "gptoss20b":
+        # REVIEW POINT: direct MXFP4 GPU loading triggers CUDA illegal
+        # memory access on Ada (see act1_extract_gptoss.py), so gpt-oss
+        # is loaded on CPU first and then dispatched by accelerate.
+        from accelerate import dispatch_model, infer_auto_device_map
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        tokenizer = AutoTokenizer.from_pretrained(cfg["model"])
+        model = AutoModelForCausalLM.from_pretrained(
+            cfg["model"], torch_dtype=torch.bfloat16, device_map="cpu",
+            low_cpu_mem_usage=False)
+        print(f"[{arch}] cpu loaded", flush=True)
+        gpu_budget = mm or {0: "40GiB", 1: "38GiB"}
+        device_map = infer_auto_device_map(
+            model, max_memory=gpu_budget,
+            no_split_module_classes=["GptOssDecoderLayer"])
+        dispatch_model(model, device_map=device_map)
+        print(f"[{arch}] dispatched", flush=True)
+    else:
+        tokenizer, model = load_causal_lm(cfg["model"], device_map="auto",
+                                          max_memory=mm)
     prompts = [chat_wrap(tokenizer, r["text"]) for r in todo]
     written = 0
     with ckpt.open("a") as fh:
