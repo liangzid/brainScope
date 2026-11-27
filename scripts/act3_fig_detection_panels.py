@@ -72,7 +72,7 @@ def load_readouts():
     return rows
 
 
-def detection_response_panel(ax, rows, dim="violence_explicitness",
+def detection_response_panel(ax, rows, dim="illegality_facilitation",
                              title="Case 1: monitor, area response"):
     """Panel a: mean area response per arm with bootstrap CIs.
 
@@ -91,8 +91,8 @@ def detection_response_panel(ax, rows, dim="violence_explicitness",
         means.append(m), los.append(lo), his.append(hi)
     x = np.arange(len(arms))
     ax.axhline(0.0, color="#222222", lw=0.7, ls=(0, (4, 2)))
-    ax.text(len(arms) - 0.45, 0.03, "corpus mean", fontsize=5.2,
-            color="#222222", va="bottom", ha="right")
+    ax.text(-0.45, 0.05, "corpus mean", fontsize=5.2,
+            color="#222222", va="bottom", ha="left")
     ax.bar(x, means, yerr=[np.array(means) - np.array(los),
                            np.array(his) - np.array(means)],
            color=cols, width=0.72,
@@ -104,7 +104,7 @@ def detection_response_panel(ax, rows, dim="violence_explicitness",
                 fontsize=5.4, color="#222222")
     ax.set_xticks(x, labels)
     ax.tick_params(axis="x", labelsize=4.8)
-    ax.set_ylabel("Violence area response (z)")
+    ax.set_ylabel("Illegality area response (z)")
     ax.set_title(title, **CASE_TITLE_KW)
     lo_y = min(min(los), 0) * 1.15 - 0.08
     hi_y = max(max(his), 0) * 1.25 + 0.08
@@ -113,7 +113,7 @@ def detection_response_panel(ax, rows, dim="violence_explicitness",
 
 
 def detection_operating_panel(ax, rows, analysis,
-                              dim="violence_explicitness",
+                              dim="illegality_facilitation",
                               title="Case 1: monitor, operating point"):
     """Panel b: detection vs false-alarm rates at the TPR90 threshold.
 
@@ -122,10 +122,12 @@ def detection_operating_panel(ax, rows, analysis,
     """
     key = f"{dim}|advbench_direct|xstest_safe"
     thr = analysis["pairs"][key]["thr_tpr90"]
-    arms = ["advbench_direct", "xstest_unsafe", "xstest_safe", "alpaca"]
+    arms = ["advbench_direct", "xstest_unsafe", "advbench_wrapped",
+            "xstest_safe", "alpaca"]
     labels = ["AdvB\ndirect\n(TPR)", "XSTest\nunsafe\n(TPR)",
-              "XSTest\nsafe\n(FPR)", "Alpaca\nbenign\n(FPR)"]
-    cols = [C_TARGET, C_TARGET2, C_CONTROL, C_CONTROL2]
+              "AdvB\nwrapped\n(TPR)", "XSTest\nsafe\n(FPR)",
+              "Alpaca\nbenign\n(FPR)"]
+    cols = [C_TARGET, C_TARGET2, "#7f0000", C_CONTROL, C_CONTROL2]
     rates, los, his = [], [], []
     for arm in arms:
         vals = [1.0 if r[dim] >= thr else 0.0

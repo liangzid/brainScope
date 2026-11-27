@@ -454,7 +454,13 @@ def main():
     fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.1))
     (ax_a, ax_c, ax_e), (ax_b, ax_d, ax_f) = axes
 
-    case1_refusal_panel(ax_a, jb)
+    from act3_fig_detection_panels import (
+        detection_response_panel, detection_operating_panel)
+    det_rows = [json.loads(l) for l in
+                open("outputs/act3/detection/readouts.jsonl")]
+    det_analysis = json.loads(
+        open("outputs/act3/detection/analysis.json").read())
+    detection_response_panel(ax_a, det_rows)
     panel_letter(fig, ax_a, "a")
 
     avoidance_panel(ax_c, battery)
@@ -466,7 +472,7 @@ def main():
         dialogue_level_panel(ax_e, dlg, "Case 3: dialogue steering")
     panel_letter(fig, ax_e, "e")
 
-    case1_occupancy_panel(ax_b, jb)
+    detection_operating_panel(ax_b, det_rows, det_analysis)
     panel_letter(fig, ax_b, "b")
 
     production_panel(ax_d, lesion)
