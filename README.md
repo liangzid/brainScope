@@ -1,8 +1,56 @@
 # BrainScope
 
-BrainScope tests a concrete claim about sparse mixture-of-experts language models. On every token the router picks a few experts and leaves the rest silent. If the same experts keep being chosen for the same cognitive work, the model has grown regions: computational brain areas. The areas are coalitions, not single cells. This repository is the pipeline that builds the atlas, the scripts that draw the paper figures, and the final-v3 analysis those figures rest on.
+On every token a sparse model keeps 8 experts out of 256, and it does that again at each of 40 layers. BrainScope asks whether those choices settle into regions.
 
-The primary model is Qwen3.6-35B-A3B: 40 router layers, 256 experts, top-8 routing. Two further sparse models, Gemma-4-26B-A4B and gpt-oss-20b, are the replication.
+![Census of the final-v3 manifest: 12,438 units, 68 dimensions, 14 sources](docs/demo/corpus-census.gif)
+
+[corpus-census.mp4](docs/demo/corpus-census.mp4)
+
+![Atlas summary: 94.9% of expert-dimension pairs pass FDR, grey stratum 16.3% at |r| = 0.30](docs/demo/atlas-summary.gif)
+
+[atlas-summary.mp4](docs/demo/atlas-summary.mp4)
+
+![brainscope command-line help](docs/demo/pipeline-help.gif)
+
+[pipeline-help.mp4](docs/demo/pipeline-help.mp4)
+
+![One token, memory, routed at layers 0, 8, and 28. Each layer keeps 8 of 256 experts.](docs/demo/routing.gif)
+
+[routing.mp4](docs/demo/routing.mp4)
+
+The routing clip is one real token (`memory`) from the Qwen3.6-35B-A3B final-v3 run. The lit cells are the experts that token selected. It is not a map of the whole array.
+
+## Figures
+
+<img src="docs/figures/corpus.png" alt="Fourteen sources in the final-v3 corpus" width="880">
+
+Fourteen sources, 12,438 units. Gutenberg and fanfiction are the bulk. Reasoning items and reference text are the smaller slices.
+
+<img src="docs/figures/routing-ratings.png" alt="Routing pathways compared with human ratings" width="880">
+
+Routing pathways track continuous human ratings of social cognition and theory of mind on the Miao narratives.
+
+<img src="docs/figures/granularity.png" alt="Expert routing compared with attention heads and the residual stream" width="880">
+
+At a compact budget, expert routing predicts those ratings about twice as well as attention heads, and matches the residual stream.
+
+<img src="docs/figures/heatmap.png" alt="Correlation matrix of the 68 dimensions" width="880">
+
+The 68 dimensions. Left, raw correlations. Right, level-removed partial correlations. Within-system correlations stay higher.
+
+<img src="docs/figures/atlas.png" alt="Computational atlas of Qwen3.6-35B-A3B" width="880">
+
+All 10,240 expert instances, coloured by cognitive system. Grey, along the side of each layer, is the 16.3% no dimension claims at |r| = 0.30. Dialogue ratio peaks at layer 28 (r = 0.93). Social presence peaks at layer 8 (r = 0.84).
+
+<img src="docs/figures/interventions.png" alt="Harm detection, fear lesion, and dialogue amplification" width="880">
+
+Left, an illegality readout flags harmful prompts and rarely flags benign text. Middle, lesioning the fear area lowers avoidance by 23% at 20 experts and 28% at 40; a neutral lesion does not. Right, steering the dialogue area raises dialogue density, by 540% when the prompt and the atlas act together.
+
+<img src="docs/figures/ablation.png" alt="Ablation of the 50 most selective experts" width="880">
+
+Zeroing the 50 most selective experts for social presence or dialogue ratio leaves the probe intact and moves the hidden state more than a random ablation.
+
+The primary model is Qwen3.6-35B-A3B. Gemma-4-26B-A4B and gpt-oss-20b are the replication.
 
 ## The final-v3 corpus
 
@@ -96,8 +144,9 @@ scripts/                   final-v3 analysis and the paper figures
 make_fig_heatmap_v3.py     68-dimension correlation figure
 build_freq_cache.py        per-unit expert frequencies, an input to selectivity
 compute_selectivity.py     Spearman maps from a frequency cache
-docs/index.html            the article that introduces the work
-docs/demo/                 short terminal recordings
+docs/index.html            figures, the results table, and the routing animation
+docs/figures/              the paper figures shown above
+docs/demo/                 terminal recordings and the routing animation
 ```
 
 Tests `test_cooccurrence_smoke.py` and `test_cooccurrence_v2.py` exercise `brainscope.cooccurrence`, which `scripts/build_cooccurrence_final_v3.py` calls.
@@ -110,31 +159,3 @@ Tests `test_cooccurrence_smoke.py` and `test_cooccurrence_v2.py` exercise `brain
 - The Miao2025 ratings. Use the Zenodo record cited above.
 - fMRI encoding, expert-pruning curves, and the exploratory steering studies that did not become paper figures. Those scripts were removed from this branch. The data files under `~/data_brainScope` were not deleted.
 - Model weights.
-
-## Demos
-
-Three short recordings of commands against the real final-v3 files. The animated figures below are the same sessions; the MP4 links are the video files.
-
-### Corpus census
-
-The manifest really does contain 12,438 units, 68 dimensions, and 14 sources.
-
-![Census of the final-v3 manifest](docs/demo/corpus-census.gif)
-
-[corpus-census.mp4](docs/demo/corpus-census.mp4)
-
-### Atlas numbers
-
-`scripts/atlas_v3_paper_numbers.py` reads the stored Qwen selectivity maps and prints the false-discovery rate, the peak correlations, and the grey stratum.
-
-![Atlas summary from the stored Qwen maps](docs/demo/atlas-summary.gif)
-
-[atlas-summary.mp4](docs/demo/atlas-summary.mp4)
-
-### Pipeline commands
-
-`brainscope --help` is the corpus and routing entry point.
-
-![brainscope command-line help](docs/demo/pipeline-help.gif)
-
-[pipeline-help.mp4](docs/demo/pipeline-help.mp4)
