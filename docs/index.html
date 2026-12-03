@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Do language models grow brain areas?</title>
+  <meta name="description" content="BrainScope maps sparse expert routing in a language model onto a 68-dimension cognitive atlas. An introduction to the final-v3 corpus and what the areas do.">
+  <style>
+    @font-face {
+      font-family: "Gelasio";
+      src: url("fonts/gelasio-400.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Gelasio";
+      src: url("fonts/gelasio-400i.woff2") format("woff2");
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Gelasio";
+      src: url("fonts/gelasio-700.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Libre Franklin";
+      src: url("fonts/franklin-400.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Libre Franklin";
+      src: url("fonts/franklin-500.woff2") format("woff2");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Libre Franklin";
+      src: url("fonts/franklin-600.woff2") format("woff2");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Libre Franklin";
+      src: url("fonts/franklin-700.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #121212;
+      --muted: #5a5a5a;
+      --rule: #121212;
+      --hair: #d9d9d9;
+      --paper: #ffffff;
+      --caption: #333333;
+      --serif: Cheltenham, "Cheltenham Std", Georgia, "Iowan Old Style", Gelasio, "Palatino Linotype", Palatino, serif;
+      --sans: "Franklin Gothic Medium", "Franklin Gothic", "Libre Franklin", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--paper); }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: var(--serif);
+      font-size: 20px;
+      line-height: 1.5;
+    }
+    a { color: inherit; }
+    .wrap {
+      width: min(680px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    header.mast {
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      margin-top: 18px;
+      padding: 10px 0 8px;
+    }
+    .mast-inner {
+      width: min(1040px, calc(100% - 40px));
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      font-family: var(--sans);
+    }
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      font-size: 14px;
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+    .mast nav {
+      font-size: 13px;
+      letter-spacing: 0.02em;
+    }
+    .mast nav a { text-decoration: none; border-bottom: 1px solid transparent; }
+    .mast nav a:hover { border-bottom-color: var(--ink); }
+
+    article { padding-bottom: 72px; }
+    .kicker {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin: 28px 0 12px;
+    }
+    h1 {
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: clamp(36px, 6vw, 52px);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin: 0 0 16px;
+    }
+    .deck {
+      font-size: 22px;
+      line-height: 1.35;
+      margin: 0 0 18px;
+    }
+    .byline {
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--muted);
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--hair);
+      padding: 10px 0;
+      margin: 0 0 28px;
+    }
+    .byline strong { color: var(--ink); font-weight: 600; }
+
+    figure.atlas {
+      margin: 8px 0 28px;
+    }
+    figure.atlas svg { width: 100%; height: auto; display: block; }
+    figcaption {
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--caption);
+      margin-top: 8px;
+    }
+
+    p { margin: 0 0 1.15em; }
+    .lede::first-letter {
+      font-weight: 700;
+      float: left;
+      font-size: 68px;
+      line-height: 0.78;
+      padding: 6px 8px 0 0;
+    }
+    h2 {
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: 28px;
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      margin: 1.6em 0 0.5em;
+    }
+    blockquote {
+      margin: 1.4em 0;
+      padding: 0;
+      border: 0;
+      font-size: 26px;
+      line-height: 1.3;
+      font-style: italic;
+    }
+    ul.sources {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.45;
+      padding-left: 1.1em;
+      margin: 0 0 1.2em;
+    }
+    ul.sources li { margin: 0.15em 0; }
+    .endnote {
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+      border-top: 1px solid var(--rule);
+      margin-top: 36px;
+      padding-top: 14px;
+    }
+    footer.site {
+      border-top: 1px solid var(--hair);
+      padding: 18px 0 36px;
+      font-family: var(--sans);
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <a class="brand" href="./">BrainScope</a>
+      <nav>
+        <a href="https://github.com/liangzid/brainScope">The repository</a>
+      </nav>
+    </div>
+  </header>
+
+  <article>
+    <div class="wrap">
+      <p class="kicker">Language models</p>
+      <h1>Do language models grow brain areas?</h1>
+      <p class="deck">Inside a sparse model, each word is handed to a handful of specialists. BrainScope asks whether those specialists have settled into regions, the way cortex does, and whether the regions can be read, lesioned, and steered.</p>
+      <p class="byline">By <strong>Zi Liang</strong> and colleagues · The Hong Kong Polytechnic University · December 2026</p>
+
+      <figure class="atlas">
+        <svg viewBox="0 0 680 250" role="img" aria-labelledby="atlasTitle atlasDesc">
+          <title id="atlasTitle">A sketch of the expert array</title>
+          <desc id="atlasDesc">Forty router layers, each with many experts. Style concentrates early, social presence in the middle, and perspective late. A grey band marks experts no dimension claims.</desc>
+          <text x="0" y="18" fill="#121212" font-family="Libre Franklin, Franklin Gothic, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1.2">THE EXPERT ARRAY</text>
+          <g font-family="Libre Franklin, Franklin Gothic, Arial, sans-serif" font-size="13">
+            <rect x="0" y="34" width="680" height="40" fill="#1f4e79"/>
+            <text x="14" y="59" fill="#ffffff">Style, early layers</text>
+            <rect x="0" y="74" width="680" height="16" fill="#e6e1d6"/>
+            <rect x="0" y="90" width="680" height="32" fill="#8c2f2f"/>
+            <text x="14" y="111" fill="#ffffff">Social presence, middle layers</text>
+            <rect x="0" y="122" width="680" height="22" fill="#e6e1d6"/>
+            <rect x="0" y="144" width="680" height="48" fill="#2f5d3a"/>
+            <text x="14" y="172" fill="#ffffff">Perspective, late layers</text>
+          </g>
+          <text x="0" y="214" fill="#5a5a5a" font-family="Libre Franklin, Franklin Gothic, Arial, sans-serif" font-size="12">Pale bands are the unclaimed grey stratum. Qwen3.6-35B-A3B · 40 router layers · 256 experts · top 8</text>
+        </svg>
+        <figcaption>A schematic, not a dashboard. On the final corpus the style system concentrates early, social presence peaks around layer 8, and perspective accumulates late. Experts no dimension claims are left grey.</figcaption>
+      </figure>
+
+      <p class="lede">A large language model does not have a hippocampus. It does have, in the sparse mixture-of-experts models now used at the frontier, a routing decision on every token: a few specialists are chosen, and the rest stay silent. BrainScope treats that decision as anatomy. If the same experts keep volunteering for fear, or for dialogue, or for a moral slight, then the model has grown something worth calling a computational brain area.</p>
+
+      <p>The claim is deliberately mesoscopic. It is not that one expert is the fear neuron. It is that a coalition of experts, spread across layers, carries a cognitive function well enough that you can find it, draw a boundary around it, and intervene on it without rewriting the model.</p>
+
+      <h2>A corpus built for the question</h2>
+      <p>Existing benchmarks were the wrong shape. Moral and emotion datasets are short and labeled by humans, which is what you want for a prediction test, and too narrow for an atlas. Long narrative is rich, and almost never scored on a shared cognitive taxonomy. BrainScope’s final corpus, called final-v3 in the code, is 12,438 units from 14 sources, each scored on 68 continuous dimensions organized into 15 systems.</p>
+      <p>Three narrative sources supply the bulk: 6,299 units of public-domain fiction, 2,930 of contemporary fanfiction, and 159 first-person suspense posts. Eleven further strata keep the atlas from being a portrait of one literary register. They add genre fiction, exam-style reasoning, logic and science classics, and Wikipedia science writing. Narrative scenes average about 1,385 words. The reasoning items are much shorter, which is the point of including them.</p>
+      <ul class="sources">
+        <li>Gutenberg literary prose, 6,299</li>
+        <li>Archive of Our Own fanfiction, 2,930</li>
+        <li>Reddit suspense, 159</li>
+        <li>Gutenberg detective, modernist, adventure, fairy tale, and humor, 900</li>
+        <li>GSM8K, MATH, and LogiQA, 1,300</li>
+        <li>Gutenberg logic and science, 550</li>
+        <li>Wikipedia science, 300</li>
+      </ul>
+      <p>The scores come from a single annotator, DeepSeek-V4-Flash, at temperature zero. That is a limitation, and the paper treats it as one. The protocol is checked against the only continuous human ratings of social cognition and theory of mind on narrative text, the Miao2025 situations, which remain in their own archive and are not republished here.</p>
+
+      <h2>What the routing atlas shows</h2>
+      <p>The primary model is Qwen3.6-35B-A3B. Forty router layers, 256 experts in each, eight of them active on a token. For every expert and every dimension, BrainScope computes how the expert’s activation tracks the annotation across all 12,438 units. The association is a Spearman correlation. Most of those pairs survive a false-discovery correction: about 94.9 percent at a 5 percent threshold. Peak correlations run from 0.43 up to 0.93, the last of those on dialogue ratio.</p>
+
+      <blockquote>An area, in this account, is a coalition of weakly specialized experts, not a dedicated cell.</blockquote>
+
+      <p>A boundary still has to be drawn. The parcellation does not pretend the 68 dimensions cover the whole array. An expert instance is assigned to the system of its strongest dimension only when the absolute correlation is at least 0.30. At that cut, 16.3 percent of the 10,240 instances are left in an explicit grey stratum. Loosen the cut and the grey region shrinks, which is how the paper keeps coverage as a measured property rather than an assumption.</p>
+      <p>The same pipeline is repeated on Gemma-4-26B-A4B and gpt-oss-20b. The repository keeps those replication scripts. It does not keep the token-level routing dumps. Those files are large, they sit beside the code on the machine that ran the experiments, and they are not part of this git history.</p>
+
+      <h2>Reading, cutting, and turning the dial</h2>
+      <p>Three uses follow, each one a different relationship to the area.</p>
+      <p>The first never edits a route. While the model is still reading a prompt, the safety-content experts answer a question the user did not ask: is this an ordinary instruction, or a harmful goal wearing ordinary clothes? A readout of the illegality area separates the two at an area under the curve of 0.923, with a false alarm on about one ordinary instruction in a hundred at the operating point. The monitor is telemetry the forward pass already computed.</p>
+      <p>The second is a lesion. Zeroing the fear area makes the model less likely to choose avoidance on a threat battery, by 12.5 points, while it still writes frightening fiction about as readily as before. Expressing fear and protecting the self come apart.</p>
+      <p>The third is a small amplification of the dialogue area. Stories come back with about twice the dialogue. The cost is real and should be said plainly: on a shared utility battery the task scores stay put, and WikiText-2 perplexity moves from 7.30 to 9.02. Removal of an area is the cheaper intervention. Amplification spends perplexity.</p>
+
+      <h2>Where the work lives</h2>
+      <p>This page is an introduction. The code that builds the corpus, extracts routing, estimates the atlas, and draws the figures is the BrainScope repository. A separate data deposit holds the benchmark table and the Qwen atlas files. The routing telemetry, one parquet per unit, is intentionally not in either place in this release.</p>
+      <p class="endnote">Gelasio is a Georgia-metric serif used where Cheltenham and Georgia are not installed. Libre Franklin is an open Franklin Gothic revival, used for the interface type. Both are under the SIL Open Font License; see <a href="fonts/OFL.txt">fonts/OFL.txt</a>. This page is not a publication of The New York Times. It borrows that paper’s article typography to introduce the research.</p>
+    </div>
+  </article>
+  <footer class="site">
+    <div class="wrap">BrainScope · final-v3 · 12,438 units · 68 dimensions · 14 sources</div>
+  </footer>
+</body>
+</html>

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """v3 ontology correlation heatmap (68 dims / 15 systems), 2026-11-05.
 
-Same two-panel de-biased presentation as make_fig_heatmap_debiased.py,
-upgraded to the v3 ontology: (a) raw Pearson, (b) leave-one-out
+Two-panel de-biased heatmap on the v3 ontology: (a) raw Pearson, (b) leave-one-out
 unit-mean partial correlations. Prints the full statistic set needed for
 the paper caption (PC1 share, loading uniformity, off-diagonal mix,
 within/between |r| at system and cluster level, permutation p).
