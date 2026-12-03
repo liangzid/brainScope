@@ -1,7 +1,7 @@
 [project]
 name = "brainscope"
 version = "0.1.0"
-description = "Token-level MoE routing telemetry and human social cognition alignment experiments."
+description = "BrainScope final-v3 pipeline: a 68-dimension cognitive benchmark, MoE routing atlas, and the figure scripts."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -11,9 +11,6 @@ dependencies = [
     "langdetect>=1.0.9",
     "lxml>=6.1.1",
     "matplotlib>=3.11.0",
-    "networkx>=3.6.1",
-    "nibabel>=5.4.2",
-    "nilearn>=0.14.0",
     "numpy>=2.0.0",
     "openpyxl>=3.1.0",
     "pandas>=2.2.0",

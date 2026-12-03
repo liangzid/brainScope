@@ -1,8 +1,4 @@
-"""Act 1: Discovery — Qwen internal representations encode human cognitive dimensions.
-
-Prong A: Hidden state probing + Expert attribution on external datasets.
-Prong B: fMRI neural encoding (Narratives dataset).
-"""
+"""Act 1: routing trajectories and probes on external cognitive benchmarks."""
 
 from brainscope.act1.config import (
     MODEL_ID,
