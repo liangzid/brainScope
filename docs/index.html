@@ -3,282 +3,679 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BrainScope</title>
-  <meta name="description" content="BrainScope parcellates expert routing in mixture-of-experts language models into computational brain areas: 12,438 units, 68 dimensions, 15 systems.">
-  <style>
-    @font-face { font-family: "Libre Franklin"; src: url("fonts/franklin-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-    @font-face { font-family: "Libre Franklin"; src: url("fonts/franklin-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-    @font-face { font-family: "Libre Franklin"; src: url("fonts/franklin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-    :root {
-      --ink: #111827; --muted: #4b5563; --line: #e5e7eb; --band: #f4f7f8; --card: #fff; --blue: #1d4e89;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: #fff; font-family: "Libre Franklin", Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.55; }
-    a { color: var(--blue); }
-    header { width: min(1080px, calc(100% - 40px)); margin: 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 18px 0; }
-    .brand { color: var(--ink); font-weight: 700; text-decoration: none; letter-spacing: -0.02em; }
-    nav a { color: var(--ink); text-decoration: none; font-size: 14px; }
-    .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
-    .hero { background: linear-gradient(#f4f7f8, #fff); border-bottom: 1px solid var(--line); padding: 48px 0 40px; }
-    h1 { font-size: clamp(40px, 6vw, 56px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 12px; }
-    .sub { font-size: clamp(18px, 2.4vw, 22px); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 16px; max-width: 40rem; }
-    .lede { font-size: 17px; color: #1f2937; max-width: 46rem; margin: 0 0 18px; }
-    .byline { color: var(--muted); font-size: 14px; margin: 0 0 22px; }
-    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; max-width: 46rem; }
-    .facts li { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-    .facts strong { display: block; font-size: 22px; letter-spacing: -0.03em; }
-    .facts span { color: var(--muted); font-size: 13px; }
-    section { padding: 56px 0; border-bottom: 1px solid var(--line); }
-    h2 { font-size: clamp(28px, 4vw, 36px); letter-spacing: -0.03em; margin: 0 0 10px; }
-    .section-lead { max-width: 46rem; color: #1f2937; margin: 0 0 22px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .grid.two { grid-template-columns: repeat(2, 1fr); }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 6px; }
-    .card h3 { font-size: 18px; letter-spacing: -0.02em; margin: 0 0 8px; }
-    .card p, .card li { color: #374151; font-size: 15px; }
-    .kicker { font-size: 13px; font-weight: 600; color: var(--blue); margin: 0 0 6px; }
-    figure { margin: 0 0 28px; }
-    img, canvas { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-    figcaption, .meta { color: #374151; font-size: 14px; line-height: 1.45; margin-top: 8px; }
-    .sentence { font-size: 20px; letter-spacing: -0.02em; margin: 0 0 8px; }
-    .sentence span.on { background: #fde7c7; border-radius: 3px; }
-    .key, .chips { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; margin: 8px 0; }
-    .key i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; }
-    .chips span { color: #fff; border-radius: 999px; padding: 3px 10px; }
-    button { font: inherit; font-size: 13px; background: #fff; border: 1px solid var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
-    footer { width: min(1080px, calc(100% - 40px)); margin: 0 auto; padding: 18px 0 36px; color: var(--muted); font-size: 13px; }
-    @media (max-width: 800px) {
-      .facts, .grid, .grid.two { grid-template-columns: 1fr; }
-    }
-  </style>
+  <title>BrainScope — Computational Brain Areas in Sparse MoE Language Models</title>
+  <meta name="description" content="BrainScope uses sparse mixture-of-experts routing as a computational imaging signal to parcellate language models into 15 cognitive systems and an unassigned grey stratum, enabling zero-cost safety monitoring, surgical lesioning, and targeted steering.">
+  <meta property="og:title" content="BrainScope — Do large language models develop computational brain areas?">
+  <meta property="og:description" content="A computational imaging framework that maps sparse MoE expert routing onto 15 cognitive systems across 68 dimensions and 12,438 narrative and reasoning units.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="videos/routing-microscope-poster.png">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230b1017'/%3E%3Crect x='3' y='5' width='18' height='2.6' rx='1.3' fill='%238FA9E8' opacity='.45'/%3E%3Crect x='3' y='10.7' width='18' height='2.6' rx='1.3' fill='%2322A2A0' opacity='.55'/%3E%3Crect x='3' y='16.4' width='18' height='2.6' rx='1.3' fill='%23E8A83C' opacity='.55'/%3E%3Ccircle cx='8.5' cy='6.3' r='2' fill='%23E8A83C'/%3E%3Ccircle cx='15.5' cy='12' r='2' fill='%2322A2A0'/%3E%3Ccircle cx='11.5' cy='17.7' r='2' fill='%23D94C45'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header>
-    <a class="brand" href="./">BrainScope</a>
-    <nav><a href="https://github.com/liangzid/brainScope">Repository</a></nav>
+
+  <!-- ── Sticky Minimal Navigation ────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="3" rx="1.5" fill="#8FA9E8" opacity="0.45"/>
+          <rect x="2" y="10.5" width="20" height="3" rx="1.5" fill="#22A2A0" opacity="0.55"/>
+          <rect x="2" y="17" width="20" height="3" rx="1.5" fill="#E8A83C" opacity="0.55"/>
+          <circle cx="8" cy="5.5" r="2.2" fill="#E8A83C"/>
+          <circle cx="15.5" cy="12" r="2.2" fill="#22A2A0"/>
+          <circle cx="11.5" cy="18.5" r="2.2" fill="#D94C45"/>
+          <path d="M8 5.5 L15.5 12 L11.5 18.5" stroke="#F4F2ED" stroke-width="1.2" opacity="0.7"/>
+        </svg>
+        <span>BrainScope</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#overview">Overview</a>
+        <a href="#scope">Live Scope</a>
+        <a href="#findings">Findings</a>
+        <a href="#ontology">Ontology</a>
+        <a href="#applications">Applications</a>
+        <a href="#cite">Cite</a>
+        <a class="nav-github" href="https://github.com/liangzid/brainScope" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </div>
   </header>
 
-  <div class="hero">
-    <div class="wrap">
-      <h1>BrainScope</h1>
-      <p class="sub">Do large language models develop computational brain areas?</p>
-      <p class="lede">Language models parallel people in behaviour, cognition, and neural organization. BrainScope asks whether that parallel is a modular organization inside the model. It treats expert routing in sparse mixture-of-experts models as an imaging signal, and parcellates the pathways into computational brain areas: regions that form for particular cognitive work, plus a grey stratum of experts that no dimension claims.</p>
-      <p class="byline">Zi Liang, Yanyu Ren, Junxu Liu, Shiqin Tang, Qingqing Ye, and Haibo Hu</p>
-      <ul class="facts">
-        <li><strong>12,438</strong><span>narrative and reasoning units</span></li>
-        <li><strong>68</strong><span>cognitive dimensions</span></li>
-        <li><strong>15</strong><span>cognitive systems</span></li>
-        <li><strong>14</strong><span>sources</span></li>
-      </ul>
+  <main id="top">
+
+    <!-- ── 1. Dark Optical Hero ───────────────────────────────────────────── -->
+    <section class="hero" aria-label="Paper introduction">
+      <canvas class="hero-ambient" id="hero-ambient" aria-hidden="true"></canvas>
+      <div class="container hero-inner">
+        <p class="hero-kicker">Computational Interpretability · Sparse Mixture-of-Experts</p>
+        <h1>Do large language models develop computational brain areas through sparse expert routing?</h1>
+
+        <p class="hero-authors">
+          Zi Liang<sup>1</sup>, Yanyu Ren<sup>2</sup>, Junxu Liu<sup>1</sup>, Shiqin Tang<sup>3</sup>, Qingqing Ye<sup>1</sup>, and Haibo Hu<sup>1*</sup>
+        </p>
+        <p class="hero-affils">
+          <span><sup>1</sup>The Hong Kong Polytechnic University, Hong Kong</span>
+          <span><sup>2</sup>McGill University, Canada</span>
+          <span><sup>3</sup>Chinese Academy of Sciences, Hong Kong</span>
+        </p>
+
+        <p class="hero-lead">
+          Large language models increasingly parallel humans in behaviour, cognition, and neural alignment, yet whether this parallel reflects genuine modular organization has remained unknown. We introduce <strong>BrainScope</strong>, a computational imaging framework that reads sparse MoE expert routing as an internal neural signal and parcellates the network into <strong>computational brain areas</strong> across fifteen cognitive systems, establishing an addressable coordinate system for monitoring, causal lesioning, and generative steering.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#scope" id="cta-live-scope">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 3a7 7 0 100 14 7 7 0 000-14zm-1.5 4.3l4.5 2.7-4.5 2.7V7.3z"/></svg>
+            <span>Explore Live Scope</span>
+          </a>
+          <a class="btn btn-dark" href="https://github.com/liangzid/brainScope" target="_blank" rel="noopener" id="cta-github">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            <span>Code</span>
+          </a>
+          <!-- Replace href when preprint / journal PDF goes live -->
+          <span class="btn btn-soon" title="Manuscript currently under peer review — preprint link coming soon" aria-label="Paper under review, coming soon">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 3h7l4 4v10a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M12 3v4h4M7 11h6M7 14h4"/></svg>
+            <span>Paper</span>
+            <span class="tag-soon">Coming Soon</span>
+          </span>
+          <!-- Replace href when Zenodo DOI goes live -->
+          <span class="btn btn-soon" title="Final Fantasy benchmark & routing telemetry on Zenodo — coming soon" aria-label="Dataset on Zenodo, coming soon">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><ellipse cx="10" cy="5.5" rx="6" ry="2.5"/><path d="M4 5.5v9c0 1.38 2.69 2.5 6 2.5s6-1.12 6-2.5v-9"/><path d="M4 10c0 1.38 2.69 2.5 6 2.5s6-1.12 6-2.5"/></svg>
+            <span>Dataset (Zenodo)</span>
+            <span class="tag-soon">Coming Soon</span>
+          </span>
+          <a class="btn btn-dark" href="#cite" id="cta-cite">
+            <span>BibTeX</span>
+          </a>
+        </div>
+
+        <ul class="hero-metrics" aria-label="Key quantitative highlights">
+          <li>
+            <span class="metric-val">12,438</span>
+            <span class="metric-lbl">Narrative &amp; reasoning units from 14 sources scored across 68 cognitive dimensions</span>
+          </li>
+          <li>
+            <span class="metric-val">15 + Grey</span>
+            <span class="metric-lbl">Cognitive systems parcellated at |r| ≥ 0.30 (83.7% assigned, 16.3% unclaimed stratum)</span>
+          </li>
+          <li>
+            <span class="metric-val">0.992 AUC</span>
+            <span class="metric-lbl">Training-free prefill safety readout vs. benign prompts (0.923 vs. topic-matched safe)</span>
+          </li>
+          <li>
+            <span class="metric-val">3 Families</span>
+            <span class="metric-lbl">Cross-architecture replication across Qwen3.6, Gemma-4 (ρ = 0.927), and GPT-OSS-20B</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ── 2. Overview & Framework Video ──────────────────────────────────── -->
+    <section class="section section-paper" id="overview">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">The Computational Brain Area Hypothesis</p>
+          <h2>From opaque routing weights to an addressable cognitive atlas</h2>
+          <p class="section-lead">
+            Rather than inspecting single neurons or dense residual directions, BrainScope operates at the mesoscopic tier of sparse expert routing—where discrete routing decisions align with human cognition and can be monitored, ablated, or amplified directly.
+          </p>
+        </div>
+
+        <div class="rq-grid">
+          <article class="rq-card">
+            <p class="rq-num">RQ1 · EXISTENCE &amp; GRANULARITY</p>
+            <h3>Routing tracks human cognition</h3>
+            <p>MoE routing pathways correlate with continuous human social and ToM ratings (cross-narrative r up to 0.94) and predict external moral and emotion benchmarks at twice the accuracy of attention heads.</p>
+          </article>
+          <article class="rq-card">
+            <p class="rq-num">RQ2 · PARCELLATION &amp; STRUCTURE</p>
+            <h3>Coalitions form distinct brain areas</h3>
+            <p>Correlating 10,240 expert instances against 68 dimensions yields 15 coherent cognitive systems (Q = 0.038, z = 87), an explicit 16.3% grey stratum, and redundant coalition coding replicated in three model families.</p>
+          </article>
+          <article class="rq-card">
+            <p class="rq-num">RQ3 · PRACTICAL UTILITY</p>
+            <h3>Read, lesion, and steer on demand</h3>
+            <p>Areas support zero-cost prefill harm detection, surgical fear lesioning that dissociates self-protection from horror prose, and dialogue amplification (+99% to +540%) while preserving core task utility.</p>
+          </article>
+        </div>
+
+        <div class="video-frame">
+          <div class="video-stage">
+            <video id="video-overview" data-showcase-video muted loop playsinline preload="metadata" poster="videos/brainscope-overview-poster.png">
+              <source src="videos/brainscope-overview.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="video-caption-bar">
+            <span><strong>Method Overview (14s).</strong> How BrainScope transforms sparse MoE routing telemetry into a thresholded 15-system computational atlas with an explicit grey stratum.</span>
+            <div class="video-controls-mini">
+              <button class="btn-micro" type="button" data-video-toggle="video-overview">Pause</button>
+              <button class="btn-micro" type="button" data-video-replay="video-overview">Replay</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 3. Dark Scope: Live Interactive Microscope + Video Reel ────────── -->
+    <section class="section-scope" id="scope">
+      <div class="container">
+        <div class="scope-topbar">
+          <div class="section-head">
+            <p class="kicker">Real Router Telemetry · Qwen3.6-35B-A3B</p>
+            <h2>Live Computational Brain Area Microscope</h2>
+            <p class="section-lead">
+              Inspect every token of a real narrative sentence as Qwen3.6-35B-A3B routes it through 40 layers × 256 experts (top-8 active per layer). Click any word to step manually, or click a cognitive system pill to isolate its pathway.
+            </p>
+          </div>
+          <div class="mode-switch" role="tablist" aria-label="Microscope display mode">
+            <button class="mode-btn is-active" type="button" role="tab" aria-selected="true" data-scope-mode="interactive" id="btn-mode-interactive">Interactive Scope</button>
+            <button class="mode-btn" type="button" role="tab" aria-selected="false" data-scope-mode="video" id="btn-mode-video">Video Reel (15s)</button>
+          </div>
+        </div>
+
+        <!-- Mode A: Native Interactive Canvas Microscope -->
+        <div class="scope-panel" id="scope-mode-interactive">
+          <div class="sentence-header">
+            <span class="sentence-cite">Mark Twain, <cite>A Tramp Abroad</cite> · Click any token to inspect its 40-layer routing path</span>
+            <div class="playback-bar">
+              <button class="btn-micro" type="button" id="scope-prev" aria-label="Previous token">← Prev</button>
+              <button class="btn-micro" type="button" id="scope-play" aria-pressed="true">Pause</button>
+              <button class="btn-micro" type="button" id="scope-next" aria-label="Next token">Next →</button>
+            </div>
+          </div>
+
+          <div class="scope-sentence" id="scope-sentence" aria-label="Interactive sentence tokens"></div>
+          <div class="scope-legend" id="scope-legend" aria-label="Filter by cognitive system"></div>
+
+          <div class="scope-grid">
+            <div class="scope-canvas-wrap">
+              <canvas id="scope-canvas" width="864" height="492"></canvas>
+              <div class="scope-hover-bar" id="scope-hover-bar">
+                Hover any layer (L00–L39) to inspect its 8 active experts · Click a system pill to isolate
+              </div>
+            </div>
+
+            <aside class="scope-telemetry" aria-live="polite">
+              <p class="telemetry-kicker">Active Token Telemetry</p>
+              <p class="telemetry-token" id="telemetry-token">“train”</p>
+              <p class="telemetry-meta" id="telemetry-meta">40 / 40 layers · 320 expert activations (top-8)</p>
+              <div class="telemetry-bars" id="telemetry-bars"></div>
+              <p class="telemetry-note" id="telemetry-note"></p>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Mode B: Pre-rendered High-Definition Microscope Reel -->
+        <div class="scope-panel" id="scope-mode-video" hidden>
+          <div class="video-frame">
+            <div class="video-stage">
+              <video id="video-microscope" data-showcase-video muted loop playsinline preload="metadata" poster="videos/routing-microscope-poster.png">
+                <source src="videos/routing-microscope.mp4" type="video/mp4">
+              </video>
+            </div>
+            <div class="video-caption-bar">
+              <span><strong>Live Routing Reel (15s).</strong> Real Qwen3.6-35B-A3B routing paths across 10 key tokens, with live enrichment ratios relative to atlas base rates.</span>
+              <div class="video-controls-mini">
+                <button class="btn-micro" type="button" data-video-toggle="video-microscope">Play</button>
+                <button class="btn-micro" type="button" data-video-replay="video-microscope">Replay</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 4. Core Scientific Findings (RQ1 & RQ2, Tabbed + Lightbox) ─────── -->
+    <section class="section section-paper" id="findings">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">Empirical Evidence · RQ1 &amp; RQ2</p>
+          <h2>Core Scientific Findings</h2>
+          <p class="section-lead">
+            Explore the quantitative evidence establishing why sparse routing is the right mesoscopic substrate, how the atlas parcellates across architectures, and why areas behave as distributed coalitions. Click any figure to inspect in full resolution.
+          </p>
+        </div>
+
+        <div class="tab-bar" role="tablist" aria-label="Scientific findings tabs">
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-finding-tab="rq1" id="tab-rq1">01 · Human Alignment &amp; Granularity</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-finding-tab="atlas" id="tab-atlas">02 · Computational Atlas &amp; Replication</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-finding-tab="coalition" id="tab-coalition">03 · Distributed Coalition Coding</button>
+        </div>
+
+        <!-- Tab 1: RQ1 Alignment & Granularity -->
+        <div class="tab-panel" data-finding-panel="rq1">
+          <div class="finding-summary">
+            <div class="stat-tile">
+              <span class="val">r = 0.94</span>
+              <span class="desc">Cross-narrative routing pathway stability on Miao2025 human ToM &amp; social ratings (1.4B–120B MoE models), adding Δr = +0.17 to +0.20 over lexical baselines.</span>
+            </div>
+            <div class="stat-tile">
+              <span class="val">2.0× Heads</span>
+              <span class="desc">On 37 human-rated moral and emotion dimensions, routing pathways achieve median out-of-sample r = 0.316 vs. 0.159 for attention heads (Wilcoxon p = 2 × 10<sup>−3</sup>).</span>
+            </div>
+            <div class="stat-tile">
+              <span class="val">3.6 / 1k</span>
+              <span class="desc">Highest per-cell yield of split-half-replicated selective associations (vs. 1.8 heads, 1.9 neurons, 2.3 residual stream), matching the residual ceiling at compact budgets.</span>
+            </div>
+          </div>
+
+          <div class="figure-grid">
+            <figure class="figure-card">
+              <button class="figure-trigger" type="button"
+                data-lightbox-src="figures/routing-ratings.png"
+                data-lightbox-alt="MoE routing pathways compared with continuous human ratings on Miao2025"
+                data-lightbox-caption="Figure 1: MoE routing indicators track continuous human social interaction and theory-of-mind ratings across models from 1.4B to 120B, exceed lexical baselines (Δr = +0.17 / +0.20), and exhibit cross-narrative pathway stability up to r = 0.94.">
+                <img src="figures/routing-ratings.png" alt="MoE routing pathways compared with human ratings" loading="lazy">
+                <span class="zoom-hint">Click to zoom</span>
+              </button>
+              <figcaption>
+                <strong>Human ratings &amp; cross-narrative pathways.</strong> Full multi-layer routing pathways track second-by-second ToM and social ratings (up to r = 0.96 on individual scenes) and generalize across independent stories far better than low-dimensional summaries.
+              </figcaption>
+            </figure>
+
+            <figure class="figure-card">
+              <button class="figure-trigger" type="button"
+                data-lightbox-src="figures/granularity.png"
+                data-lightbox-alt="Matched-granularity comparison across expert routing, attention heads, neurons, and residual stream"
+                data-lightbox-caption="Figure 2: Matched-granularity comparison on 37 human-rated dimensions (Social Chemistry 101, MFTC, GoEmotions). Expert routing predicts at twice the median accuracy of attention heads (0.316 vs. 0.159) and yields the highest density of split-half replicated cells.">
+                <img src="figures/granularity.png" alt="Granularity comparison across routing, heads, neurons, and residual stream" loading="lazy">
+                <span class="zoom-hint">Click to zoom</span>
+              </button>
+              <figcaption>
+                <strong>Why sparse routing is the mesoscopic sweet spot.</strong> Expert gates recover all 10 moral foundations and 18/27 emotions out of sample, doubling attention-head accuracy while remaining directly addressable by routing interventions.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <!-- Tab 2: RQ2 Atlas & Cross-Architecture Replication -->
+        <div class="tab-panel" data-finding-panel="atlas" hidden>
+          <div class="finding-summary">
+            <div class="stat-tile">
+              <span class="val">0.43 – 0.93</span>
+              <span class="desc">Peak |r| across all 68 dimensions (median 0.73; 94.9% pass BH-FDR at q = 0.05). Within-source control retains median peak |r| = 0.57 vs. ≤ 0.04 under permutation.</span>
+            </div>
+            <div class="stat-tile">
+              <span class="val">Q = 0.038</span>
+              <span class="desc">30 parcellated sub-areas form a coherent partition on the co-routing graph (z = 87 against 1,000 permutations). Within-system |r| = 0.51 vs. 0.32 between systems.</span>
+            </div>
+            <div class="stat-tile">
+              <span class="val">ρ = 0.927</span>
+              <span class="desc">Peak selectivity profile agreement between Qwen3.6-35B-A3B and Gemma-4-26B-A4B (ρ = 0.824 and 0.828 with GPT-OSS-20B) under the identical invariant pipeline.</span>
+            </div>
+          </div>
+
+          <div class="figure-grid">
+            <figure class="figure-card">
+              <button class="figure-trigger" type="button"
+                data-lightbox-src="figures/atlas.png"
+                data-lightbox-alt="The BrainScope computational atlas of Qwen3.6-35B-A3B across 40 layers and 256 experts"
+                data-lightbox-caption="Figure 5: The BrainScope computational atlas of Qwen3.6-35B-A3B (40 layers × 256 experts). Coloured bands show the 15 cognitive systems at |r| ≥ 0.30 (83.7% of instances); the right edge marks the 16.3% unassigned grey stratum. Curved links trace recurrent layer-to-layer co-routing pathways.">
+                <img src="figures/atlas.png" alt="Computational atlas of Qwen3.6-35B-A3B" loading="lazy">
+                <span class="zoom-hint">Click to zoom</span>
+              </button>
+              <figcaption>
+                <strong>The BrainScope computational atlas.</strong> Style anchors early layers (formality L3, r = −0.89), social presence peaks in middle layers (L8, r = +0.84), perspective accumulates late, and dialogue ratio peaks at L28 E46 (r = +0.93).
+              </figcaption>
+            </figure>
+
+            <figure class="figure-card">
+              <button class="figure-trigger" type="button"
+                data-lightbox-src="figures/heatmap.png"
+                data-lightbox-alt="68-dimension raw and level-removed partial correlation matrices"
+                data-lightbox-caption="Figure 4: Raw Pearson correlations (left) and level-removed partial correlations (right) across all 68 dimensions over 12,438 units. Within-system cohesion sharply exceeds between-system correlation in both views (0.51 vs. 0.32 raw; 0.33 vs. 0.16 partial, p < 10^-4).">
+                <img src="figures/heatmap.png" alt="Correlation matrix of the 68 cognitive dimensions" loading="lazy">
+                <span class="zoom-hint">Click to zoom</span>
+              </button>
+              <figcaption>
+                <strong>Modular cognitive geometry mirrored in routing.</strong> Removing the shared unit-level baseline sharpens the 15-system block structure; dimensions inside the same system share heavily overlapping expert sets (e.g., ToM emotion and overall ToM share 13 of their top 20 experts).
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="arch-strip" aria-label="Cross-architecture replication">
+            <div class="arch-card">
+              <h4>Qwen3.6-35B-A3B</h4>
+              <p class="arch-spec">40 layers · 256 experts · top-8</p>
+              <p class="arch-score">Primary atlas · 83.7% assigned · 16.3% grey</p>
+            </div>
+            <div class="arch-card">
+              <h4>Gemma-4-26B-A4B</h4>
+              <p class="arch-spec">30 layers · 128 experts</p>
+              <p class="arch-score">Profile agreement ρ = 0.927 · 27/37 dims transfer</p>
+            </div>
+            <div class="arch-card">
+              <h4>GPT-OSS-20B</h4>
+              <p class="arch-spec">24 layers · 32 experts</p>
+              <p class="arch-score">Profile agreement ρ = 0.824–0.828 · 24/37 dims transfer</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: RQ2 Coalition Nature & Top Selective Experts -->
+        <div class="tab-panel" data-finding-panel="coalition" hidden>
+          <div class="finding-summary">
+            <div class="stat-tile">
+              <span class="val">~10% Margin</span>
+              <span class="desc">Graded specialization: a typical expert favors its primary dimension by roughly 10% over its second-highest dimension; fewer than 1% double that margin.</span>
+            </div>
+            <div class="stat-tile">
+              <span class="val">r ≈ 0.78</span>
+              <span class="desc">A ridge probe over the full expert activation vector accurately recovers any cognitive dimension while aligning only weakly with univariate rank (ρ = 0.10).</span>
+            </div>
+            <div class="stat-tile">
+              <span class="val">3–5× Shift</span>
+              <span class="desc">Masking the top-50 selective experts moves hidden states 3–5× farther than matched random ablation yet leaves linear probes intact (redundant coalition).</span>
+            </div>
+          </div>
+
+          <div class="figure-grid">
+            <figure class="figure-card">
+              <button class="figure-trigger" type="button"
+                data-lightbox-src="figures/ablation.png"
+                data-lightbox-alt="Top-50 selective expert ablation versus matched random ablation"
+                data-lightbox-caption="Supplementary Figure: Zeroing the 50 most selective experts leaves probing accuracy intact for social presence (0.590 to 0.613) and dialogue ratio (0.560 to 0.568) while displacing hidden states 3–5× farther than matched random experts.">
+                <img src="figures/ablation.png" alt="Ablation of the 50 most selective experts" loading="lazy">
+                <span class="zoom-hint">Click to zoom</span>
+              </button>
+              <figcaption>
+                <strong>Areas are distributed, redundant coalitions.</strong> Removing the top 50 specialists causes a large targeted hidden-state shift without collapsing linear decodability, ruling out single-unit "grandmother expert" models.
+              </figcaption>
+            </figure>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Cognitive System</th>
+                    <th>Representative Dimension</th>
+                    <th>Top-1 Expert</th>
+                    <th class="num">Spearman r</th>
+                    <th>Top-2 / Top-3</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Narrative form</td>
+                    <td>Dialogue ratio</td>
+                    <td><code>L28 E46</code></td>
+                    <td class="num highlight">+0.926</td>
+                    <td><code>L12 E65</code> (+0.919), <code>L16 E46</code> (+0.914)</td>
+                  </tr>
+                  <tr>
+                    <td>Theory of mind</td>
+                    <td>ToM emotion</td>
+                    <td><code>L17 E50</code></td>
+                    <td class="num highlight">+0.852</td>
+                    <td><code>L7 E1</code> (+0.844), <code>L24 E181</code> (+0.836)</td>
+                  </tr>
+                  <tr>
+                    <td>Social cognition</td>
+                    <td>Social presence</td>
+                    <td><code>L8 E69</code></td>
+                    <td class="num highlight">+0.840</td>
+                    <td><code>L14 E61</code> (+0.838), <code>L26 E61</code> (+0.828)</td>
+                  </tr>
+                  <tr>
+                    <td>Emotion</td>
+                    <td>Fear</td>
+                    <td><code>L26 E199</code></td>
+                    <td class="num highlight">+0.793</td>
+                    <td><code>L14 E199</code> (+0.783), <code>L18 E222</code> (+0.771)</td>
+                  </tr>
+                  <tr>
+                    <td>Moral judgment</td>
+                    <td>Authority</td>
+                    <td><code>L26 E188</code></td>
+                    <td class="num highlight">+0.680</td>
+                    <td><code>L14 E24</code> (+0.647), <code>L14 E188</code> (+0.635)</td>
+                  </tr>
+                  <tr>
+                    <td>Knowledge &amp; world</td>
+                    <td>Factual density</td>
+                    <td><code>L5 E62</code></td>
+                    <td class="num highlight">+0.668</td>
+                    <td><code>L29 E220</code> (+0.664), <code>L17 E220</code> (+0.631)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 5. Final Fantasy Ontology Explorer (5 Clusters · 15 Systems · 68 Dims) -->
+    <section class="section section-parchment" id="ontology">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">The Final Fantasy Benchmark</p>
+          <h2>15 Cognitive Systems · 68 Continuous Dimensions</h2>
+          <p class="section-lead">
+            Built across 14 registers—Project Gutenberg novels (6,299), AO3 contemporary prose (2,930), Reddit suspense (159), five literary genre strata, GSM8K, MATH, LogiQA, scholarly classics, and Wikipedia science—every unit is scored 0–100 along a theory-grounded taxonomy validated against continuous human ratings (partial r = 0.714 on Miao2025).
+          </p>
+        </div>
+
+        <div class="cluster-filters" role="group" aria-label="Filter systems by cluster">
+          <button class="cluster-btn is-active" type="button" aria-pressed="true" data-cluster-filter="all">All 15 Systems (68 dims)</button>
+          <button class="cluster-btn" type="button" aria-pressed="false" data-cluster-filter="situation">Situation Tracking</button>
+          <button class="cluster-btn" type="button" aria-pressed="false" data-cluster-filter="social_affective">Social-Affective</button>
+          <button class="cluster-btn" type="button" aria-pressed="false" data-cluster-filter="discourse">Discourse Craft</button>
+          <button class="cluster-btn" type="button" aria-pressed="false" data-cluster-filter="threat_safety">Threat &amp; Safety</button>
+          <button class="cluster-btn" type="button" aria-pressed="false" data-cluster-filter="epistemic_formal">Epistemic &amp; Formal</button>
+        </div>
+
+        <div class="ontology-grid" id="ontology-grid"></div>
+
+        <div class="corpus-banner">
+          <p>
+            <strong>Full Corpus Statistics:</strong> 12,438 units across 14 sources (narrative units average 1,385 words), plus an explicit <em>Unassigned Grey Stratum</em> (16.3% of experts at |r| ≥ 0.30).
+          </p>
+          <button class="btn-outline" type="button"
+            data-lightbox-src="figures/corpus.png"
+            data-lightbox-alt="Corpus composition and 68-dimension statistics of Final Fantasy"
+            data-lightbox-caption="Figure 3: Final Fantasy benchmark composition across 14 sources (12,438 units), mean system scores with within-dimension SD, and dominant-assignment shares across all 68 dimensions.">
+            Inspect Corpus Statistics Figure →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 6. Practical Applications (RQ3: Read · Lesion · Steer) ─────────── -->
+    <section class="section section-paper" id="applications">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">Implications · RQ3</p>
+          <h2>Harnessing Computational Brain Areas</h2>
+          <p class="section-lead">
+            Because parcellated areas live at discrete routing gates, they operate as causal and addressable control points—supporting passive safety triage, surgical behavioural lesioning, and active content steering with quantified collateral costs.
+          </p>
+        </div>
+
+        <div class="video-frame">
+          <div class="video-stage">
+            <video id="video-applications" data-showcase-video muted loop playsinline preload="metadata" poster="videos/applications-reel-poster.png">
+              <source src="videos/applications-reel.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="video-caption-bar">
+            <span><strong>Three Applications Reel (15s).</strong> Animated walkthrough of Case 1 (Read-Only Safety Monitor), Case 2 (Fear Lesion Dissociation), and Case 3 (Dialogue Steering &amp; Utility Preservation).</span>
+            <div class="video-controls-mini">
+              <button class="btn-micro" type="button" data-video-toggle="video-applications">Pause</button>
+              <button class="btn-micro" type="button" data-video-replay="video-applications">Replay</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="apps-grid">
+          <article class="app-card is-read">
+            <p class="app-verb">Case 01 · Read-Only Monitor</p>
+            <h3>Zero-Cost Harm Detection</h3>
+            <p class="app-metric">0.992 / 0.923 AUC</p>
+            <p>
+              Averaging prefill activation across the 50-expert illegality area separates AdvBench harmful goals from Alpaca benign prompts at <strong>AUC 0.992</strong> and from topic-matched XSTest safe prompts at <strong>AUC 0.923</strong> (1.0% false-alarm rate at 90% TPR). Zero routing decisions are modified; replicates on Gemma-4 and GPT-OSS-20B.
+            </p>
+          </article>
+
+          <article class="app-card is-lesion">
+            <p class="app-verb">Case 02 · Surgical Lesion</p>
+            <h3>Fear Area Dissociation</h3>
+            <p class="app-metric">−12.5 pts Avoidance</p>
+            <p>
+              Masking the top-20 fear experts cuts threat avoidance by <strong>−12.5 points</strong> (−23%; −28% at k = 40) from a 53.7% baseline (matched neutral: −1.3 pts), while the lesioned model continues to write frightening horror fiction unabated—separating fear expression from self-protective policy.
+            </p>
+          </article>
+
+          <article class="app-card is-steer">
+            <p class="app-verb">Case 03 · Active Steering</p>
+            <h3>Dialogue Density Control</h3>
+            <p class="app-metric">+99% / +540%</p>
+            <p>
+              Amplifying the 40-expert dialogue and character-density area (β = +3) across 300 story prompts doubles dialogue density from the area alone (<strong>+99%</strong>) and raises it <strong>+540%</strong> when paired with an instruction (matched neutral: +26%).
+            </p>
+          </article>
+        </div>
+
+        <div class="utility-layout">
+          <figure class="figure-card">
+            <button class="figure-trigger" type="button"
+              data-lightbox-src="figures/interventions.png"
+              data-lightbox-alt="Three applications of the computational brain atlas: harm monitor, fear lesion, and dialogue steering"
+              data-lightbox-caption="Figure 6: Three operational uses of computational brain areas. (a,b) Read-only illegality-area prefill readout and 90% TPR operating point. (c,d) Fear-area lesion cuts threat avoidance while sparing horror prose generation. (e,f) Dialogue-area amplification and delivered expert engagement per token.">
+              <img src="figures/interventions.png" alt="Harm readout, fear lesion, and dialogue steering results" loading="lazy">
+              <span class="zoom-hint">Click to zoom</span>
+            </button>
+            <figcaption>
+              <strong>Quantitative outcomes across all three application cases.</strong> Matched neutral controls confirm causal specificity at every dose.
+            </figcaption>
+          </figure>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>General Utility (Table 3)</th>
+                  <th class="num">Base</th>
+                  <th class="num">Fear Lesion</th>
+                  <th class="num">Dialogue β=3</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>MMLU (300 items)</td>
+                  <td class="num">0.610</td>
+                  <td class="num">0.597</td>
+                  <td class="num highlight">0.663</td>
+                </tr>
+                <tr>
+                  <td>GSM8K (200 items)</td>
+                  <td class="num">0.860</td>
+                  <td class="num highlight">0.895</td>
+                  <td class="num">0.870</td>
+                </tr>
+                <tr>
+                  <td>SST-2 (300 items)</td>
+                  <td class="num">0.923</td>
+                  <td class="num">0.923</td>
+                  <td class="num">0.900</td>
+                </tr>
+                <tr>
+                  <td>WikiText-2 ppl</td>
+                  <td class="num">7.30</td>
+                  <td class="num">7.35</td>
+                  <td class="num">9.02</td>
+                </tr>
+              </tbody>
+            </table>
+            <div style="padding:14px 16px;font-size:13px;color:var(--ink-secondary);background:var(--parchment);border-top:1px solid var(--hairline);">
+              <strong>Shared Utility Battery:</strong> Evaluated under greedy decoding on frozen items. Case 1 (read-only monitor) leaves all routes untouched and reproduces the unmodified baseline verbatim. At doubled lesion dose (k = 40), atlas-guided removal preserves MMLU (0.627, +7.7 pts over matched neutral removal).
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 7. Quickstart & Citation ───────────────────────────────────────── -->
+    <section class="section section-parchment" id="cite">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker">Open Science &amp; Reproducibility</p>
+          <h2>Code, Reproduction &amp; Citation</h2>
+          <p class="section-lead">
+            The complete BrainScope pipeline, ontology definitions, steering hooks, and figure scripts are open-source on GitHub. The Final Fantasy corpus and Qwen3.6-35B-A3B routing telemetry will be released on Zenodo upon publication.
+          </p>
+        </div>
+
+        <div class="code-grid">
+          <div class="code-card">
+            <div class="code-card-head">
+              <span>Quickstart (uv · Python 3.11+)</span>
+              <button class="copy-btn" type="button" data-copy-target="code-cli">Copy</button>
+            </div>
+            <pre id="code-cli">git clone https://github.com/liangzid/brainScope.git
+cd brainScope
+uv sync
+uv run brainscope --help
+
+# Reproduce atlas summary &amp; paper figures
+uv run python scripts/atlas_v3_paper_numbers.py
+uv run python scripts/draw_brain_regions_final_v3.py
+uv run python scripts/act3_fig_results3_combined.py</pre>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-head">
+              <span>BibTeX</span>
+              <button class="copy-btn" type="button" data-copy-target="code-bibtex">Copy</button>
+            </div>
+            <pre id="code-bibtex">@article{liang2026brainscope,
+  title  = {Do large language models develop computational
+            brain areas through sparse expert routing?},
+  author = {Liang, Zi and Ren, Yanyu and Liu, Junxu and
+            Tang, Shiqin and Ye, Qingqing and Hu, Haibo},
+  year   = {2026},
+  url    = {https://github.com/liangzid/brainScope},
+  note   = {Under review}
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ── Footer ───────────────────────────────────────────────────────────── -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-title">BrainScope</p>
+        <p class="footer-meta">
+          Zi Liang, Yanyu Ren, Junxu Liu, Shiqin Tang, Qingqing Ye, and Haibo Hu.<br>
+          The Hong Kong Polytechnic University · McGill University · Chinese Academy of Sciences (Hong Kong).
+        </p>
+      </div>
+      <div>
+        <p class="footer-meta">
+          Repository: <a href="https://github.com/liangzid/brainScope" target="_blank" rel="noopener">github.com/liangzid/brainScope</a><br>
+          Miao2025 behavioural benchmark: <a href="https://doi.org/10.5281/zenodo.18315909" target="_blank" rel="noopener">doi:10.5281/zenodo.18315909</a>
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ── High-Resolution Figure Lightbox Modal ────────────────────────────── -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-caption" hidden>
+    <div class="lightbox-inner">
+      <button class="lightbox-close" type="button" id="lightbox-close" aria-label="Close full-resolution figure">×</button>
+      <div class="lightbox-media">
+        <img id="lightbox-img" src="" alt="">
+      </div>
+      <div class="lightbox-caption" id="lightbox-caption"></div>
     </div>
   </div>
 
-  <section>
-    <div class="wrap">
-      <h2>Corpus and setup</h2>
-      <p class="section-lead">The benchmark is 12,438 narrative and reasoning units from 14 sources, scored on 68 dimensions in 15 systems. Routing pathways on that material track human ratings, and they do so at the right grain.</p>
-      <figure>
-        <img src="figures/corpus.png" alt="Fourteen sources in the benchmark">
-        <figcaption>Fourteen sources, 12,438 units. Narrative prose is the bulk. Reasoning items and reference text are the smaller slices.</figcaption>
-      </figure>
-      <figure>
-        <img src="demo/corpus-census.gif" alt="Census of the manifest: 12,438 units, 68 dimensions, 14 sources">
-        <figcaption>A census of the manifest: 12,438 units, 68 dimensions, 14 sources.</figcaption>
-      </figure>
-      <figure>
-        <img src="figures/routing-ratings.png" alt="Routing pathways compared with human ratings">
-        <figcaption>Routing pathways track continuous human ratings of social cognition and theory of mind. Cross-narrative stability reaches r = 0.94. The correspondence appears from 1.4B to 120B parameters, and it recovers all ten moral-foundation dimensions and most emotion categories out of sample.</figcaption>
-      </figure>
-      <figure>
-        <img src="figures/granularity.png" alt="Expert routing compared with attention heads, neurons, and the residual stream">
-        <figcaption>On 37 human-rated moral and emotion dimensions, routing predicts the ratings at twice the level of attention heads: median out-of-sample r = 0.316 versus 0.159 (Wilcoxon p = 2 × 10<sup>−3</sup>). At that budget the residual stream matches the routing median. No single unit of any grain survives a split-half transfer.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>Localization</h2>
-      <p class="section-lead">Selectivity is the Spearman correlation, across all 12,438 units, between how often an expert is chosen and the unit’s score.</p>
-      <figure>
-        <img src="demo/atlas-summary.gif" alt="False-discovery rate, peak correlations, and the grey stratum">
-        <figcaption>Peak |r| runs from 0.43 to 0.93, median 0.73, and 94.9% of expert–dimension pairs survive Benjamini–Hochberg control at q = 0.05. Inside each of the 14 sources the median peak is still 0.57, against at most 0.04 when scores are permuted inside the source. Those maps agree with the pooled maps at median r = 0.72, and 0.92 inside the narrative registers.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>System structure</h2>
-      <p class="section-lead">Mean |r| inside a system is 0.51, and between systems 0.32. After the shared unit-level score is removed, the gap is 0.33 against 0.16. At |r| ≥ 0.30, 83.7% of 10,240 expert instances are assigned and 16.3% are grey. Style concentrates early, including a formality expert at layer 3 (r = −0.89). Social presence peaks in the middle, at layer 8 (r = 0.84). Perspective accumulates late. Dialogue ratio peaks at layer 28, expert 46 (r = 0.93). The 30 sub-areas have modularity Q = 0.038, z = 87. Peak profiles agree across models: ρ = 0.927 between Qwen3.6-35B-A3B and Gemma-4-26B-A4B, and ρ = 0.824 and 0.828 with GPT-OSS-20B.</p>
-      <figure>
-        <img src="figures/heatmap.png" alt="Correlation matrix of the 68 dimensions">
-        <figcaption>The 68 dimensions. Left, raw correlations. Right, the same matrix after the unit-level score is removed. Within-system correlations stay higher in both panels.</figcaption>
-      </figure>
-      <figure>
-        <img src="figures/atlas.png" alt="Computational atlas of expert instances coloured by cognitive system">
-        <figcaption>The atlas on Qwen3.6-35B-A3B: 40 layers by 256 experts, coloured by the fifteen systems. Grey is the 16.3% no dimension claims at |r| = 0.30. The same parcellation is applied to Gemma-4-26B-A4B and GPT-OSS-20B.</figcaption>
-      </figure>
-      <p class="section-lead">One sentence from Mark Twain, <cite>A Tramp Abroad</cite>: “We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” As each token is routed, the areas that receive the selected experts light up. On “train”, embodiment is the area lit most often. This recording is the Qwen router, the model drawn in the atlas above.</p>
-      <figure class="exhibit">
-        <p class="sentence" id="sentence"></p>
-        <p class="meta" id="citation"></p>
-        <div class="key" id="key"></div>
-        <canvas id="atlas" width="1068" height="520"></canvas>
-        <p class="meta">Areas lit by this token <button id="toggle" type="button">Pause</button></p>
-        <div class="chips" id="chips"></div>
-        <figcaption>Computational brain areas lighting for one sentence, in the same order as the atlas. The highlight is the token being routed.</figcaption>
-        <noscript><img src="demo/areas.gif" alt="Computational brain areas lighting as a Twain sentence is routed."></noscript>
-      </figure>
-      <figure>
-        <img src="figures/ablation.png" alt="Ablation of the 50 most selective experts">
-        <figcaption>An area is a coalition. A typical expert prefers its best dimension by about ten percent, and a ridge probe on the full activation vector still recovers a dimension at r ≈ 0.78. Zeroing the 50 most selective experts leaves the probe intact (social presence 0.590 to 0.613, dialogue ratio 0.560 to 0.568) and moves the hidden state three to five times as far as a matched random ablation.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>Interventions</h2>
-      <p class="section-lead">A training-free readout of the illegality area separates harmful goals from ordinary instructions at AUC 0.992, and from topic-matched safe prompts at AUC 0.923. At a threshold that catches 90% of direct harmful goals, false alarms are 1 in 100 ordinary instructions. Removing the 20 most fear-selective experts lowers threat avoidance by 12.5 points from a 53.7% baseline; a matched neutral lesion moves it 1.3 points. The lesioned model still writes frightening fiction. Amplifying the dialogue area doubles dialogue density. WikiText-2 perplexity stays at 7.35 against 7.30 under the lesion, and rises from 7.30 to 9.02 under the amplification. Knowledge, mathematics, and sentiment scores stay in place.</p>
-      <figure>
-        <img src="figures/interventions.png" alt="Harm readout, fear lesion, and dialogue amplification">
-        <figcaption>Three uses of an area. The illegality readout flags harmful prompts. The fear lesion lowers avoidance by 23% at 20 experts and 28% at 40. Dialogue density rises 99% from the area alone and 540% when the instruction and the area act together; a matched neutral set rises 26%.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>Extras</h2>
-      <figure>
-        <img src="demo/pipeline-help.gif" alt="The brainscope command-line help">
-        <figcaption>The command-line entry point for building the corpus and extracting routing.</figcaption>
-      </figure>
-      <figure>
-        <img src="demo/routing.gif" alt="One token routed to eight of 256 experts">
-        <figcaption>One token, “memory”, at layers 0, 8, and 28. Each layer keeps 8 of 256 experts.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <footer>Zi Liang, Yanyu Ren, Junxu Liu, Shiqin Tang, Qingqing Ye, and Haibo Hu. Code and figure scripts: <a href="https://github.com/liangzid/brainScope">liangzid/brainScope</a>.</footer>
-  <script>
-    const sentence = document.getElementById("sentence");
-    const canvas = document.getElementById("atlas");
-    const ctx = canvas.getContext("2d");
-    const cellW = 4, rowH = 13, ox = 36;
-    function rgb(hex) {
-      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-    }
-    function pale(hex) {
-      return rgb(hex).map((v) => Math.round(v * 0.28 + 255 * 0.72));
-    }
-    function inkFor(hex) {
-      const [r, g, b] = rgb(hex);
-      return r + g + b > 480 ? "#17212b" : "#fff";
-    }
-    fetch("exhibit/train-sentence.json").then((r) => r.json()).then((data) => {
-      const spans = data.tokens.map((token, i) => {
-        const span = document.createElement("span");
-        span.textContent = i === 0 ? token.text.trimStart() : token.text;
-        sentence.appendChild(span);
-        return span;
-      });
-      document.getElementById("citation").textContent = "Mark Twain, A Tramp Abroad. The colours are the fifteen cognitive systems.";
-      const key = document.getElementById("key");
-      data.systems.forEach((system) => {
-        const item = document.createElement("span");
-        item.innerHTML = "<i></i>" + system.label;
-        item.querySelector("i").style.background = system.color;
-        key.appendChild(item);
-      });
-      const pales = data.systems.map((system) => pale(system.color));
-      const layout = data.layout;
-      function draw(tokenIndex, revealed) {
-        spans.forEach((span, i) => span.classList.toggle("on", i === tokenIndex));
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.font = "12px 'Libre Franklin', Helvetica, sans-serif";
-        for (let layer = 0; layer < 40; layer++) {
-          const y = layer * rowH;
-          const row = layer * 256;
-          let run = layout[row], start = 0;
-          for (let slot = 0; slot <= 256; slot++) {
-            const sys = slot < 256 ? layout[row + slot] : -1;
-            if (sys !== run) {
-              const color = pales[run];
-              ctx.fillStyle = "rgb(" + color[0] + "," + color[1] + "," + color[2] + ")";
-              ctx.fillRect(ox + start * cellW, y, (slot - start) * cellW - 1, rowH - 2);
-              run = sys;
-              start = slot;
-            }
-          }
-          if (layer % 5 === 0 || layer === 39) {
-            ctx.fillStyle = "#64707d";
-            ctx.fillText(String(layer).padStart(2, "0"), 2, y + 11);
-          }
-        }
-        const counts = new Map();
-        const token = data.tokens[tokenIndex];
-        if (revealed > 0) {
-          const play = Math.min(revealed, 40) - 1;
-          ctx.strokeStyle = "#1d4e89";
-          ctx.strokeRect(ox + 0.5, play * rowH + 0.5, 256 * cellW - 1, rowH - 3);
-          ctx.fillStyle = "#1d4e89";
-          ctx.fillText(String(play).padStart(2, "0"), 2, play * rowH + 11);
-          for (let layer = 0; layer < revealed; layer++) {
-            token.hits[layer].forEach((slot) => {
-              const sys = layout[layer * 256 + slot];
-              counts.set(sys, (counts.get(sys) || 0) + 1);
-              const cx = ox + slot * cellW + 1;
-              const cy = layer * rowH + 5;
-              ctx.beginPath();
-              ctx.fillStyle = data.systems[sys].color;
-              ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-              ctx.fill();
-            });
-          }
-        }
-        const ranked = [...counts.entries()].filter(([sys]) => data.systems[sys].name !== "unassigned").sort((a, b) => b[1] - a[1]).slice(0, 5);
-        const chips = document.getElementById("chips");
-        chips.replaceChildren(...ranked.map(([sys, count]) => {
-          const chip = document.createElement("span");
-          chip.textContent = data.systems[sys].label + " " + count;
-          chip.style.background = data.systems[sys].color;
-          chip.style.color = inkFor(data.systems[sys].color);
-          return chip;
-        }));
-      }
-      const steps = [10, 20, 30, 40, 40, 40];
-      const train = data.tokens.findIndex((token) => token.text.trim() === "train");
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      let tokenIndex = reduce ? train : 0;
-      let step = reduce ? 3 : 0;
-      let timer = 0;
-      draw(tokenIndex, steps[step]);
-      function tick() {
-        step += 1;
-        if (step >= steps.length) {
-          step = 0;
-          tokenIndex = (tokenIndex + 1) % data.tokens.length;
-        }
-        draw(tokenIndex, steps[step]);
-      }
-      const button = document.getElementById("toggle");
-      if (!reduce) timer = setInterval(tick, 170);
-      else button.hidden = true;
-      button.addEventListener("click", () => {
-        if (timer) {
-          clearInterval(timer);
-          timer = 0;
-          button.textContent = "Play";
-        } else {
-          timer = setInterval(tick, 170);
-          button.textContent = "Pause";
-        }
-      });
-    });
-  </script>
+  <script src="app.js" defer></script>
 </body>
 </html>
