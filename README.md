@@ -2,35 +2,15 @@
 
 Large language models parallel humans in behaviour, cognition, and neural organization. BrainScope asks whether that parallel is a modular organization inside the model: computational brain areas, regions that form for particular cognitive work. Expert routing in sparse mixture-of-experts models is the imaging signal. On 12,438 narrative and reasoning units, scored on 68 dimensions in 15 systems, those pathways parcellate into areas, and the experts no dimension claims stay a grey stratum. Routing predicts human ratings at twice the level of attention heads. The areas can be read, removed, and steered: a harm monitor reaches AUC 0.923 on topic-matched prompts, removing the fear area cuts threat avoidance by 12.5 points, and amplifying the dialogue area doubles dialogue density, at a modest perplexity cost.
 
-## A sentence through the areas
+## Corpus and setup
 
-![Computational brain areas lighting as one Twain sentence is routed. On the token train, embodiment is the area lit most often.](docs/demo/areas.gif)
+<img src="docs/figures/corpus.png" alt="Fourteen sources in the final-v3 corpus" width="880">
 
-[areas.mp4](docs/demo/areas.mp4)
-
-“We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” Mark Twain, *A Tramp Abroad*. Each layer is sorted into the fifteen cognitive systems, in the same order as the atlas figure. The bright marks are the experts that token kept. The recording is the Qwen3.6-35B-A3B router; Gemma-4-26B-A4B and GPT-OSS-20B are the replications.
-
-## Demos
-
-Three recordings of commands against the real final-v3 files, then one token’s top-8.
+Fourteen sources, 12,438 units. Gutenberg and fanfiction are the bulk. Reasoning items and reference text are the smaller slices.
 
 ![Census of the final-v3 manifest: 12,438 units, 68 dimensions, 14 sources](docs/demo/corpus-census.gif)
 
 [corpus-census.mp4](docs/demo/corpus-census.mp4)
-
-![Atlas summary: 94.9% of expert-dimension pairs pass FDR, grey stratum 16.3% at |r| = 0.30](docs/demo/atlas-summary.gif)
-
-[atlas-summary.mp4](docs/demo/atlas-summary.mp4)
-
-![brainscope command-line help](docs/demo/pipeline-help.gif)
-
-[pipeline-help.mp4](docs/demo/pipeline-help.mp4)
-
-![One token, memory, routed at layers 0, 8, and 28. Each layer keeps 8 of 256 experts.](docs/demo/routing.gif)
-
-[routing.mp4](docs/demo/routing.mp4)
-
-## Figures
 
 <img src="docs/figures/routing-ratings.png" alt="Routing pathways compared with human ratings" width="880">
 
@@ -40,9 +20,15 @@ Routing pathways track continuous human ratings of social cognition and theory o
 
 At a compact budget, routing predicts those ratings at twice the level of attention heads (median r 0.316 versus 0.159) and matches the residual stream.
 
-<img src="docs/figures/corpus.png" alt="Fourteen sources in the final-v3 corpus" width="880">
+## Localization
 
-Fourteen sources, 12,438 units. Gutenberg and fanfiction are the bulk. Reasoning items and reference text are the smaller slices.
+![Atlas summary: 94.9% of expert-dimension pairs pass FDR, grey stratum 16.3% at |r| = 0.30](docs/demo/atlas-summary.gif)
+
+[atlas-summary.mp4](docs/demo/atlas-summary.mp4)
+
+Every dimension has a peak |r| between 0.43 and 0.93 (median 0.73). 94.9% of expert–dimension pairs pass FDR at q = 0.05. Inside each source the median peak is 0.57, against at most 0.04 under permutation.
+
+## System structure
 
 <img src="docs/figures/heatmap.png" alt="Correlation matrix of the 68 dimensions" width="880">
 
@@ -52,13 +38,31 @@ The 68 dimensions. Left, raw correlations. Right, level-removed partial correlat
 
 The atlas on Qwen3.6-35B-A3B: 40 layers by 256 experts, coloured by cognitive system. Grey is the 16.3% no dimension claims at |r| = 0.30. Dialogue ratio peaks at layer 28 (r = 0.93). Social presence peaks at layer 8 (r = 0.84). Gemma-4-26B-A4B and GPT-OSS-20B are the replications.
 
-<img src="docs/figures/interventions.png" alt="Harm detection, fear lesion, and dialogue amplification" width="880">
+![Computational brain areas lighting as one Twain sentence is routed. On the token train, embodiment is the area lit most often.](docs/demo/areas.gif)
 
-Left, an illegality readout flags harmful prompts. Middle, the fear lesion lowers avoidance by 23% at 20 experts and 28% at 40. Right, dialogue density rises 99% from the area alone and 540% when the instruction and the area act together.
+[areas.mp4](docs/demo/areas.mp4)
+
+“We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” Mark Twain, *A Tramp Abroad*. Each layer is sorted into the fifteen cognitive systems, in the same order as the atlas above. The bright marks are the experts that token kept. The recording is the Qwen3.6-35B-A3B router.
 
 <img src="docs/figures/ablation.png" alt="Ablation of the 50 most selective experts" width="880">
 
 Zeroing the 50 most selective experts for social presence or dialogue ratio leaves the probe intact and moves the hidden state more than a random ablation.
+
+## Interventions
+
+<img src="docs/figures/interventions.png" alt="Harm detection, fear lesion, and dialogue amplification" width="880">
+
+Left, an illegality readout flags harmful prompts. Middle, the fear lesion lowers avoidance by 23% at 20 experts and 28% at 40. Right, dialogue density rises 99% from the area alone and 540% when the instruction and the area act together.
+
+## Extras
+
+![brainscope command-line help](docs/demo/pipeline-help.gif)
+
+[pipeline-help.mp4](docs/demo/pipeline-help.mp4)
+
+![One token, memory, routed at layers 0, 8, and 28. Each layer keeps 8 of 256 experts.](docs/demo/routing.gif)
+
+[routing.mp4](docs/demo/routing.mp4)
 
 ## The final-v3 corpus
 
@@ -155,7 +159,7 @@ compute_selectivity.py     Spearman maps from a frequency cache
 docs/index.html            project page: claim, results, figures
 docs/exhibit/              the sentence, its real routes, and a still of the atlas
 docs/figures/              the paper figures shown above
-docs/demo/                 the atlas animation, then the terminal recordings
+docs/demo/                 recordings placed with the result they illustrate
 scripts/render_area_exhibit.py   rebuilds the exhibit from the local routing and parcellation
 ```
 
