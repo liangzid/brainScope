@@ -64,7 +64,7 @@ Left, an illegality readout flags harmful prompts. Middle, the fear lesion lower
 
 [routing.mp4](docs/demo/routing.mp4)
 
-## The final-v3 corpus
+## The Final Fantasy corpus
 
 The atlas is estimated on one corpus, `manifest_final_v3.parquet`.
 
@@ -165,11 +165,4 @@ scripts/render_area_exhibit.py   rebuilds the exhibit from the local routing and
 
 Tests `test_cooccurrence_smoke.py` and `test_cooccurrence_v2.py` exercise `brainscope.cooccurrence`, which `scripts/build_cooccurrence_final_v3.py` calls.
 
-## What is not in this repository
-
-- Token-level routing telemetry. The Qwen run is one parquet per unit, about 66 GB, under `~/data_brainScope/routing/`. It was left out of git on purpose.
-- The Zenodo upload directory and `zenodo_brainscope_upload.tar.gz`. That package is the benchmark table, the Qwen atlas files, and a snapshot of this code. It is assembled outside the repository and is not committed here.
-- The manuscript, in the separate `paper_brainScope` repository.
-- The Miao2025 ratings. Use the Zenodo record cited above.
-- fMRI encoding, expert-pruning curves, and the exploratory steering studies that did not become paper figures. Those scripts were removed from this branch. The data files under `~/data_brainScope` were not deleted.
 - Model weights.
