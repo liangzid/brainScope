@@ -24,7 +24,7 @@ The routing clip is one real token (`memory`) from the Qwen3.6-35B-A3B final-v3 
 
 <img src="docs/figures/corpus.png" alt="Fourteen sources in the final-v3 corpus" width="880">
 
-Fourteen sources, 12,438 units. Narrative prose is the bulk. Reasoning items and reference text are the smaller rings.
+Fourteen sources, 12,438 units. Gutenberg and fanfiction are the bulk. Reasoning items and reference text are the smaller slices.
 
 <img src="docs/figures/routing-ratings.png" alt="Routing pathways compared with human ratings" width="880">
 
@@ -44,7 +44,7 @@ All 10,240 expert instances, coloured by cognitive system. Grey, along the side 
 
 <img src="docs/figures/interventions.png" alt="Harm detection, fear lesion, and dialogue amplification" width="880">
 
-Three uses of an area. A readout flags harmful prompts (AUC 0.923). A fear lesion cuts avoidance by 12.5 points. Amplifying dialogue raises perplexity from 7.30 to 9.02.
+Left, an illegality readout flags harmful prompts and rarely flags benign text. Middle, lesioning the fear area lowers avoidance by 23% at 20 experts and 28% at 40; a neutral lesion does not. Right, steering the dialogue area raises dialogue density, by 540% when the prompt and the atlas act together.
 
 <img src="docs/figures/ablation.png" alt="Ablation of the 50 most selective experts" width="880">
 

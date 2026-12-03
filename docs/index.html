@@ -86,14 +86,14 @@
       <tr><th>Peak |r|</th><td>0.43 to 0.93, median 0.73</td></tr>
       <tr><th>Unassigned at |r| ≥ 0.30</th><td>16.3% of 10,240 expert instances</td></tr>
       <tr><th>Harm readout</th><td>AUC 0.923</td></tr>
-      <tr><th>Fear-area lesion</th><td>avoidance down 12.5 points</td></tr>
-      <tr><th>Dialogue amplification</th><td>WikiText-2 perplexity 7.30 → 9.02</td></tr>
+      <tr><th>Fear-area lesion</th><td>avoidance down 23% at 20 experts, 28% at 40</td></tr>
+      <tr><th>Dialogue steering</th><td>dialogue density up to +540%; perplexity 7.30 → 9.02</td></tr>
     </table>
 
     <h2>Figures</h2>
     <figure>
       <img src="figures/corpus.png" alt="Fourteen sources in the final-v3 corpus">
-      <figcaption>Fourteen sources, 12,438 units. Narrative prose is the bulk. Reasoning and reference text are the smaller rings.</figcaption>
+      <figcaption>Fourteen sources, 12,438 units. Gutenberg and fanfiction are the bulk. Reasoning items and reference text are the smaller slices.</figcaption>
     </figure>
     <figure>
       <img src="figures/routing-ratings.png" alt="Routing pathways compared with human ratings">
@@ -113,7 +113,7 @@
     </figure>
     <figure>
       <img src="figures/interventions.png" alt="Harm detection, fear lesion, and dialogue amplification">
-      <figcaption>Three uses of an area. A readout flags harmful prompts (AUC 0.923). A fear lesion cuts avoidance by 12.5 points. Amplifying dialogue raises perplexity from 7.30 to 9.02.</figcaption>
+      <figcaption>Left, an illegality readout flags harmful prompts and rarely flags benign text. Middle, lesioning the fear area lowers avoidance by 23% at 20 experts and 28% at 40; a neutral lesion does not. Right, steering the dialogue area raises dialogue density, by 540% when the prompt and the atlas act together.</figcaption>
     </figure>
     <figure>
       <img src="figures/ablation.png" alt="Ablation of the 50 most selective experts">
