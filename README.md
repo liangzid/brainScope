@@ -1,12 +1,18 @@
 # BrainScope
 
-On every token a sparse model keeps 8 experts out of 256, and it does that again at each of 40 layers. BrainScope asks whether those choices settle into regions.
+Large language models parallel humans in behaviour, cognition, and neural organization. BrainScope asks whether that parallel is a modular organization inside the model: computational brain areas, regions that form for particular cognitive work. Expert routing in sparse mixture-of-experts models is the imaging signal. On 12,438 narrative and reasoning units, scored on 68 dimensions in 15 systems, those pathways parcellate into areas, and the experts no dimension claims stay a grey stratum. Routing predicts human ratings at twice the level of attention heads. The areas can be read, removed, and steered: a harm monitor reaches AUC 0.923 on topic-matched prompts, removing the fear area cuts threat avoidance by 12.5 points, and amplifying the dialogue area doubles dialogue density, at a modest perplexity cost.
 
-![One sentence from A Tramp Abroad crossing the Qwen atlas. The token train lights the embodiment area.](docs/demo/areas.gif)
+## A sentence through the areas
+
+![Computational brain areas lighting as one Twain sentence is routed. On the token train, embodiment is the area lit most often.](docs/demo/areas.gif)
 
 [areas.mp4](docs/demo/areas.mp4)
 
-“We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” Mark Twain, *A Tramp Abroad* (Project Gutenberg 119), unit `gutenberg_119_f6142da2cdae`. Qwen3.6-35B-A3B routes that sentence. Each layer is sorted into computational brain areas in the same order as the paper’s atlas. The bright marks are the eight experts the router kept for the marked token. On “train”, embodiment is the area lit most often.
+“We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” Mark Twain, *A Tramp Abroad*. Each layer is sorted into the fifteen cognitive systems, in the same order as the atlas figure. The bright marks are the experts that token kept. The recording is the Qwen3.6-35B-A3B router; Gemma-4-26B-A4B and GPT-OSS-20B are the replications.
+
+## Demos
+
+Three recordings of commands against the real final-v3 files, then one token’s top-8.
 
 ![Census of the final-v3 manifest: 12,438 units, 68 dimensions, 14 sources](docs/demo/corpus-census.gif)
 
@@ -24,39 +30,35 @@ On every token a sparse model keeps 8 experts out of 256, and it does that again
 
 [routing.mp4](docs/demo/routing.mp4)
 
-The routing clip is one real token (`memory`) from the Qwen3.6-35B-A3B final-v3 run. The lit cells are the experts that token selected. It is not a map of the whole array.
-
 ## Figures
+
+<img src="docs/figures/routing-ratings.png" alt="Routing pathways compared with human ratings" width="880">
+
+Routing pathways track continuous human ratings of social cognition and theory of mind. Cross-narrative stability of those pathways reaches r = 0.94.
+
+<img src="docs/figures/granularity.png" alt="Expert routing compared with attention heads and the residual stream" width="880">
+
+At a compact budget, routing predicts those ratings at twice the level of attention heads (median r 0.316 versus 0.159) and matches the residual stream.
 
 <img src="docs/figures/corpus.png" alt="Fourteen sources in the final-v3 corpus" width="880">
 
 Fourteen sources, 12,438 units. Gutenberg and fanfiction are the bulk. Reasoning items and reference text are the smaller slices.
 
-<img src="docs/figures/routing-ratings.png" alt="Routing pathways compared with human ratings" width="880">
-
-Routing pathways track continuous human ratings of social cognition and theory of mind on the Miao narratives.
-
-<img src="docs/figures/granularity.png" alt="Expert routing compared with attention heads and the residual stream" width="880">
-
-At a compact budget, expert routing predicts those ratings about twice as well as attention heads, and matches the residual stream.
-
 <img src="docs/figures/heatmap.png" alt="Correlation matrix of the 68 dimensions" width="880">
 
 The 68 dimensions. Left, raw correlations. Right, level-removed partial correlations. Within-system correlations stay higher.
 
-<img src="docs/figures/atlas.png" alt="Computational atlas of Qwen3.6-35B-A3B" width="880">
+<img src="docs/figures/atlas.png" alt="Computational atlas coloured by cognitive system" width="880">
 
-All 10,240 expert instances, coloured by cognitive system. Grey, along the side of each layer, is the 16.3% no dimension claims at |r| = 0.30. Dialogue ratio peaks at layer 28 (r = 0.93). Social presence peaks at layer 8 (r = 0.84).
+The atlas on Qwen3.6-35B-A3B: 40 layers by 256 experts, coloured by cognitive system. Grey is the 16.3% no dimension claims at |r| = 0.30. Dialogue ratio peaks at layer 28 (r = 0.93). Social presence peaks at layer 8 (r = 0.84). Gemma-4-26B-A4B and GPT-OSS-20B are the replications.
 
 <img src="docs/figures/interventions.png" alt="Harm detection, fear lesion, and dialogue amplification" width="880">
 
-Left, an illegality readout flags harmful prompts and rarely flags benign text. Middle, lesioning the fear area lowers avoidance by 23% at 20 experts and 28% at 40; a neutral lesion does not. Right, steering the dialogue area raises dialogue density, by 540% when the prompt and the atlas act together.
+Left, an illegality readout flags harmful prompts. Middle, the fear lesion lowers avoidance by 23% at 20 experts and 28% at 40. Right, dialogue density rises 99% from the area alone and 540% when the instruction and the area act together.
 
 <img src="docs/figures/ablation.png" alt="Ablation of the 50 most selective experts" width="880">
 
 Zeroing the 50 most selective experts for social presence or dialogue ratio leaves the probe intact and moves the hidden state more than a random ablation.
-
-The primary model is Qwen3.6-35B-A3B. Gemma-4-26B-A4B and gpt-oss-20b are the replication.
 
 ## The final-v3 corpus
 
@@ -150,7 +152,7 @@ scripts/                   final-v3 analysis and the paper figures
 make_fig_heatmap_v3.py     68-dimension correlation figure
 build_freq_cache.py        per-unit expert frequencies, an input to selectivity
 compute_selectivity.py     Spearman maps from a frequency cache
-docs/index.html            the atlas exhibit, then the results table and the figures
+docs/index.html            project page: claim, results, figures
 docs/exhibit/              the sentence, its real routes, and a still of the atlas
 docs/figures/              the paper figures shown above
 docs/demo/                 the atlas animation, then the terminal recordings

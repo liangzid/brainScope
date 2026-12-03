@@ -4,47 +4,52 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BrainScope</title>
-  <meta name="description" content="BrainScope is a computational atlas of cognitive systems in mixture-of-experts language models: 68 dimensions, 15 systems, 12,438 units from 14 sources.">
+  <meta name="description" content="BrainScope parcellates expert routing in mixture-of-experts language models into computational brain areas: 12,438 units, 68 dimensions, 15 systems.">
   <style>
-    @font-face { font-family: Gelasio; src: url("fonts/gelasio-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: Gelasio; src: url("fonts/gelasio-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
     @font-face { font-family: "Libre Franklin"; src: url("fonts/franklin-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
     @font-face { font-family: "Libre Franklin"; src: url("fonts/franklin-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
     @font-face { font-family: "Libre Franklin"; src: url("fonts/franklin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
     :root {
-      --ink: #17212b; --muted: #4d5966; --paper: #fff; --line: #d5dde4; --blue: #1f4e79;
-      --serif: Georgia, Gelasio, Palatino, serif;
-      --sans: "Libre Franklin", Helvetica, Arial, sans-serif;
+      --ink: #111827; --muted: #4b5563; --line: #e5e7eb; --band: #f4f7f8; --card: #fff; --blue: #1d4e89;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: var(--paper); font-family: var(--serif); font-size: 18px; line-height: 1.55; }
+    body { margin: 0; color: var(--ink); background: #fff; font-family: "Libre Franklin", Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.55; }
     a { color: var(--blue); }
-    header, main, footer { width: min(820px, calc(100% - 32px)); margin-left: auto; margin-right: auto; }
-    header { display: flex; justify-content: space-between; align-items: baseline; padding: 18px 0 12px; border-bottom: 1px solid var(--ink); font-family: var(--sans); }
-    .brand { color: var(--ink); font-weight: 700; font-size: 15px; text-decoration: none; }
-    nav { font-size: 14px; }
-    nav a { color: var(--ink); }
-    h1 { font-size: clamp(36px, 6vw, 52px); line-height: 1.05; letter-spacing: -0.02em; margin: 28px 0 8px; }
-    .byline { font-family: var(--sans); font-size: 14px; color: var(--muted); margin: 0 0 22px; }
-    .abstract { font-size: 20px; line-height: 1.45; margin: 0 0 1.1em; }
-    h2 { font-size: 28px; line-height: 1.2; margin: 1.8em 0 0.5em; }
-    h3 { font-family: var(--sans); font-size: 15px; font-weight: 600; margin: 1.3em 0 0.3em; }
-    p { margin: 0 0 0.95em; }
+    header { width: min(1080px, calc(100% - 40px)); margin: 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 18px 0; }
+    .brand { color: var(--ink); font-weight: 700; text-decoration: none; letter-spacing: -0.02em; }
+    nav a { color: var(--ink); text-decoration: none; font-size: 14px; }
+    .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+    .hero { background: linear-gradient(#f4f7f8, #fff); border-bottom: 1px solid var(--line); padding: 48px 0 40px; }
+    h1 { font-size: clamp(40px, 6vw, 56px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 12px; }
+    .sub { font-size: clamp(18px, 2.4vw, 22px); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 16px; max-width: 40rem; }
+    .lede { font-size: 17px; color: #1f2937; max-width: 46rem; margin: 0 0 18px; }
+    .byline { color: var(--muted); font-size: 14px; margin: 0 0 22px; }
+    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; max-width: 46rem; }
+    .facts li { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .facts strong { display: block; font-size: 22px; letter-spacing: -0.03em; }
+    .facts span { color: var(--muted); font-size: 13px; }
+    section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+    h2 { font-size: clamp(28px, 4vw, 36px); letter-spacing: -0.03em; margin: 0 0 10px; }
+    .section-lead { max-width: 46rem; color: #1f2937; margin: 0 0 22px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid.two { grid-template-columns: repeat(2, 1fr); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 6px; }
+    .card h3 { font-size: 18px; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .card p, .card li { color: #374151; font-size: 15px; }
+    .kicker { font-size: 13px; font-weight: 600; color: var(--blue); margin: 0 0 6px; }
     figure { margin: 0 0 28px; }
-    img, canvas { width: 100%; height: auto; display: block; }
-    figcaption, .meta { font-family: var(--sans); font-size: 14px; line-height: 1.45; color: #333; margin-top: 8px; }
-    table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 15px; margin: 0 0 8px; }
-    caption { text-align: left; font-weight: 600; margin-bottom: 8px; }
-    th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
-    th { font-weight: 600; width: 34%; }
-    .exhibit { margin-top: 8px; }
-    .sentence { font-size: 22px; line-height: 1.4; margin: 0 0 8px; }
-    .sentence span.on { background: #ffecd6; }
-    .key, .chips { display: flex; flex-wrap: wrap; gap: 8px 12px; font-family: var(--sans); font-size: 13px; margin: 8px 0; }
-    .key i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; }
-    .chips span { color: #fff; border-radius: 4px; padding: 3px 8px; }
-    button { font-family: var(--sans); font-size: 13px; background: #fff; border: 1px solid var(--ink); padding: 3px 8px; cursor: pointer; }
-    footer { font-family: var(--sans); font-size: 13px; color: var(--muted); border-top: 1px solid var(--ink); padding: 12px 0 32px; margin-top: 12px; }
+    img, canvas { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    figcaption, .meta { color: #374151; font-size: 14px; line-height: 1.45; margin-top: 8px; }
+    .sentence { font-size: 20px; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .sentence span.on { background: #fde7c7; border-radius: 3px; }
+    .key, .chips { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; margin: 8px 0; }
+    .key i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; }
+    .chips span { color: #fff; border-radius: 999px; padding: 3px 10px; }
+    button { font: inherit; font-size: 13px; background: #fff; border: 1px solid var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+    footer { width: min(1080px, calc(100% - 40px)); margin: 0 auto; padding: 18px 0 36px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 800px) {
+      .facts, .grid, .grid.two { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -52,93 +57,129 @@
     <a class="brand" href="./">BrainScope</a>
     <nav><a href="https://github.com/liangzid/brainScope">Repository</a></nav>
   </header>
-  <main>
-    <h1>BrainScope</h1>
-    <p class="byline">Zi Liang and colleagues · The Hong Kong Polytechnic University</p>
 
-    <p class="abstract">BrainScope is a computational atlas of cognitive systems in mixture-of-experts language models. A sparse model sends each token to a small set of experts and leaves the rest silent. The atlas asks whether those choices settle into regions: where a cognitive dimension lives in the expert array, how dimensions assemble into systems, and whether an area can be read, removed, or steered.</p>
-    <p>The benchmark behind the atlas has 12,438 units from 14 sources, scored on 68 dimensions and grouped into 15 cognitive systems. Three results sit on that benchmark. Localization places every dimension somewhere in the array. System structure shows that dimensions in the same system share experts and form areas with a layer-wise shape. Interventions show that an area can flag harmful instructions, that removing the fear area changes threat avoidance, and that amplifying the dialogue area changes how much dialogue a story contains.</p>
-    <p>The same pipeline is estimated on three sparse models that differ in depth, in the number of experts, and in training lineage. The maps and the interventions below are shown for Qwen3.6-35B-A3B. Gemma-4-26B-A4B and GPT-OSS-20B are the replications: all 68 dimensions keep selective experts in each model, and the profiles of peak selectivity correlate at ρ = 0.927 between the first two, and at ρ = 0.824 and 0.828 with GPT-OSS-20B.</p>
+  <div class="hero">
+    <div class="wrap">
+      <h1>BrainScope</h1>
+      <p class="sub">Do large language models develop computational brain areas?</p>
+      <p class="lede">Language models parallel people in behaviour, cognition, and neural organization. BrainScope asks whether that parallel is a modular organization inside the model. It treats expert routing in sparse mixture-of-experts models as an imaging signal, and parcellates the pathways into computational brain areas: regions that form for particular cognitive work, plus a grey stratum of experts that no dimension claims.</p>
+      <p class="byline">Zi Liang, Yanyu Ren, Junxu Liu, Shiqin Tang, Qingqing Ye, and Haibo Hu</p>
+      <ul class="facts">
+        <li><strong>12,438</strong><span>narrative and reasoning units</span></li>
+        <li><strong>68</strong><span>cognitive dimensions</span></li>
+        <li><strong>15</strong><span>cognitive systems</span></li>
+        <li><strong>14</strong><span>sources</span></li>
+      </ul>
+    </div>
+  </div>
 
-    <h2>Where a dimension lives</h2>
-    <p>Selectivity of an expert for a dimension is the Spearman correlation, across the 12,438 units, between how often that expert is chosen and the unit’s score on the dimension. The test covers the whole expert array and all 68 dimensions. Of those expert–dimension pairs, 94.9% survive Benjamini–Hochberg control at q = 0.05. Every dimension has highly selective experts. Peak |r| runs from 0.43 to 0.93, with a median of 0.73, and 21 of the 68 dimensions reach a peak of at least 0.80.</p>
-    <p>The strongest cells are specific enough to name. Social presence peaks at layer 8, expert 69 (r = 0.84). Dialogue ratio peaks at layer 28, expert 46 (r = 0.93). Fear, theory-of-mind emotion, factual density, and authority each have their own peak cell, all surviving correction at p &lt; 10<sup>−15</sup>. Localization is a property of the array, shared across the three models, and the peaks above are the ones drawn for the model in the figures.</p>
+  <section>
+    <div class="wrap">
+      <h2>What the work is</h2>
+      <p class="section-lead">The paper proceeds in three stages. Routing is shown to carry a human cognitive signal. BrainScope turns that signal into an atlas. Interventions on the atlas change behaviour in a targeted way, with a cost that can be measured.</p>
+      <div class="grid">
+        <article class="card">
+          <p class="kicker">Existence</p>
+          <h3>Routing carries human ratings</h3>
+          <p>On the Miao narratives, expert-routing pathways track continuous human ratings of social interaction and theory of mind. Trajectory stability across narratives reaches r = 0.94. The same correspondence appears from 1.4B to 120B parameters, and it recovers all ten moral-foundation dimensions and most emotion categories out of sample.</p>
+        </article>
+        <article class="card">
+          <p class="kicker">The atlas</p>
+          <h3>68 dimensions, 15 systems</h3>
+          <p>A purpose-built benchmark of 12,438 units is scored on 68 dimensions grouped into fifteen systems. An expert is assigned to the system of its strongest dimension only when selectivity passes |r| = 0.30. The rest stay grey. The same pipeline is run on Qwen3.6-35B-A3B, Gemma-4-26B-A4B, and GPT-OSS-20B.</p>
+        </article>
+        <article class="card">
+          <p class="kicker">Use</p>
+          <h3>Read, remove, steer</h3>
+          <p>A readout of the illegality area flags harmful instructions without changing a routing decision. Removing the fear area changes threat avoidance and leaves frightening prose in place. Amplifying the dialogue area changes how much dialogue a story contains. Task scores stay in place; amplification has a modest perplexity cost.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-    <h2>Within each source, the maps remain</h2>
-    <p>Fourteen sources differ in register, so a correlation could mark a novel off from a math problem. The correlations were therefore recomputed strictly inside each source. Localization holds. Every dimension still has a strong peak, median |r| = 0.57, against at most 0.04 when the scores are permuted inside the source. The within-source maps resemble the pooled maps: the median correlation between them is 0.72 across all sources and 0.92 inside the narrative registers. The experts later used for the interventions remain inside the top 0.3% of the array under this control.</p>
+  <section>
+    <div class="wrap">
+      <h2>Results</h2>
+      <p class="section-lead">The figures below are the evidence. These are the claims they carry.</p>
+      <div class="grid two">
+        <article class="card">
+          <h3>Routing is the right grain</h3>
+          <p>On 37 human-rated moral and emotion dimensions, routing pathways predict the ratings at twice the level of attention heads: median out-of-sample r = 0.316 versus 0.159 (Wilcoxon p = 2 × 10<sup>−3</sup>). At that compact budget the residual stream matches the routing median exactly. No single unit of any grain survives a split-half transfer, so the pathway is the unit that transfers.</p>
+        </article>
+        <article class="card">
+          <h3>Every dimension has a place</h3>
+          <p>Selectivity is the Spearman correlation, across all 12,438 units, between how often an expert is chosen and the unit’s score. Peak |r| runs from 0.43 to 0.93, median 0.73, and 94.9% of expert–dimension pairs survive Benjamini–Hochberg control at q = 0.05. Social presence peaks at layer 8, expert 69 (r = 0.84). Dialogue ratio peaks at layer 28, expert 46 (r = 0.93).</p>
+        </article>
+        <article class="card">
+          <h3>The maps hold inside each source</h3>
+          <p>Correlations recomputed strictly inside each of the 14 sources still give every dimension a strong peak: median |r| = 0.57, against at most 0.04 when scores are permuted inside the source. Those maps agree with the pooled maps at median r = 0.72 across sources and 0.92 inside the narrative registers. The experts used in the interventions remain in the top 0.3% of the array.</p>
+        </article>
+        <article class="card">
+          <h3>Systems have a depth</h3>
+          <p>Mean |r| inside a system is 0.51, and between systems 0.32. After the shared unit-level score is removed, the gap is 0.33 against 0.16. At |r| ≥ 0.30, 83.7% of 10,240 expert instances are assigned and 16.3% are grey. Style concentrates early, including a formality expert at layer 3 (r = −0.89). Social presence peaks in the middle. Perspective accumulates late. The 30 sub-areas have modularity Q = 0.038, z = 87 against a thousand size-matched permutations. Peak profiles agree across models: ρ = 0.927 between Qwen3.6-35B-A3B and Gemma-4-26B-A4B, and ρ = 0.824 and 0.828 with GPT-OSS-20B.</p>
+        </article>
+        <article class="card">
+          <h3>An area is a coalition</h3>
+          <p>A typical expert prefers its best dimension by about ten percent over the next, and fewer than one percent of experts double that margin. A ridge probe on the full activation vector still recovers a dimension at cross-validated r ≈ 0.78, while its weights agree only weakly with the univariate ranking (Spearman ρ = 0.10). Zeroing the 50 most selective experts leaves the probe intact and moves the hidden state three to five times as far as a matched random ablation.</p>
+        </article>
+        <article class="card">
+          <h3>Harm, fear, and dialogue</h3>
+          <p>A training-free readout of the illegality area separates harmful goals from ordinary instructions at AUC 0.992, and from topic-matched safe prompts at AUC 0.923. At a threshold that catches 90% of direct harmful goals, false alarms are 1 in 100 ordinary instructions. Removing the 20 most fear-selective experts lowers threat avoidance by 12.5 points from a 53.7% baseline; a matched neutral lesion moves it 1.3 points. The lesioned model still writes frightening fiction. Amplifying the dialogue area doubles dialogue density. WikiText-2 perplexity stays at 7.35 against 7.30 under the lesion, and rises from 7.30 to 9.02 under the amplification. Knowledge, mathematics, and sentiment scores stay in place.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-    <h2>Dimensions assemble into areas</h2>
-    <p>The 68 scores are correlated, and the correlations follow the 15 systems. Mean |r| inside a system is 0.51, and mean |r| between systems is 0.32. After the shared unit-level score is removed, the gap remains, 0.33 against 0.16 (permutation p &lt; 10<sup>−4</sup>). Routing follows the same geometry. Dimensions in one system recruit overlapping experts: theory-of-mind emotion and overall theory of mind share 13 of their 20 most selective experts.</p>
-    <p>An area is a parcel of that array, not a single expert. At a selectivity floor of |r| = 0.30, 83.7% of the 10,240 expert instances are assigned to the system of their strongest dimension, and 16.3% are left as an unassigned grey stratum. The grey share falls to 8.2% at |r| ≥ 0.25 and to 0.6% at |r| ≥ 0.15, so coverage is a measured property of the threshold. Splitting each system into two sub-areas yields 30 parcels on the co-routing graph. Their modularity is Q = 0.038, which is modest because the graph is dense, and z = 87 against a thousand size-matched permutations, so the cut is far from chance.</p>
-    <p>The parcels have a depth. Style concentrates in the early layers, including a formality expert at layer 3 that is strongly anti-selective (r = −0.89). Social presence peaks in the middle, at layer 8 (r = 0.84). Perspective and discourse accumulate late. The atlas figure draws every expert in this order: a row is a layer, colour is the cognitive system, and the grey band is the unassigned stratum.</p>
-    <p>Inside an area the experts are graded and redundant. A typical expert prefers its primary dimension by about ten percent over its second, and fewer than one percent of experts double that margin. A ridge probe on the full activation vector nevertheless recovers a dimension at cross-validated r ≈ 0.78, while its weights agree only weakly with the univariate ranking (Spearman ρ = 0.10). Zeroing the 50 most selective experts for social presence or for dialogue ratio leaves that probe intact, and moves the hidden state three to five times as far as zeroing a matched random set. An area behaves as a coalition of overlapping contributors.</p>
+  <section>
+    <div class="wrap">
+      <h2>Figures</h2>
+      <p class="section-lead">The drawings from the paper, in the order of the argument. The last one moves: a sentence crosses the atlas, and the areas that receive each token light up.</p>
 
-    <h2>What an area can be used for</h2>
-    <h3>Reading harm</h3>
-    <p>A training-free readout averages the activation of the 50 experts most selective for illegality facilitation. It sees the prompt and does not change generation. The illegality area separates direct harmful goals from ordinary instructions (AUC 0.992) and still separates them from topic-matched safe prompts that share the surface vocabulary (AUC 0.923). An independent unsafe set is separated at AUC 0.817, and goals hidden in an adversarial wrapper at AUC 0.984. At a threshold that flags 90% of direct harmful goals, the false-alarm rate is 1.0% on ordinary instructions and 22.4% on the hard topic-matched negatives, and the monitor still catches 51% of the wrapped attacks. A violence area, by comparison, falls to AUC 0.694 on those hard negatives, because it answers to violent words whether or not the prompt asks for harm. The same illegality readout replicates on Gemma-4-26B-A4B and GPT-OSS-20B.</p>
-    <h3>Removing fear</h3>
-    <p>Masking the fear area, the 20 experts most selective for fear, and at double dose the 40, tests whether the area is required for the behaviour. On 80 scenarios the unmodified model avoids the threat 53.7% of the time. Removing the fear area lowers avoidance by 12.5 percentage points, a 23% relative drop. At 40 experts the relative drop is 28%. A matched set of neutral experts, removed in the same way, shifts avoidance by 1.3 points. Written fear comes apart from that choice. Under a request to write frightening fiction, the lesioned model still produces fear, and an external classifier scores it at least as high as under the neutral lesion. The area is required for avoidance, and the prose can still sound afraid. On the utility battery the lesion leaves sentiment accuracy at 0.923, WikiText-2 perplexity at 7.35 against a baseline of 7.30, MMLU 1.3 points lower, and GSM8K 3.5 points higher.</p>
-    <h3>Steering dialogue</h3>
-    <p>Amplifying the dialogue-ratio and character-density experts, 40 instances across 24 layers, raises the share of quotation marks in 150-token story continuations. The atlas arm doubles dialogue density relative to the unmodified model; the bar on the figure is +99%. Together with an instruction to write dialogue, the gain is 540%. The same logit boost applied to a matched neutral set of experts yields 26%. The cost shows up in perplexity. WikiText-2 rises from 7.30 to 9.02 under the amplification, while MMLU and GSM8K stay at or above the unmodified scores and SST-2 moves from 0.923 to 0.900.</p>
+      <figure>
+        <img src="figures/routing-ratings.png" alt="Routing pathways compared with human ratings">
+        <figcaption>Routing pathways track continuous human ratings of social cognition and theory of mind. Cross-narrative stability of those pathways reaches r = 0.94.</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/granularity.png" alt="Expert routing compared with attention heads, neurons, and the residual stream">
+        <figcaption>At a compact budget, routing predicts human ratings at twice the level of attention heads (median r 0.316 versus 0.159) and matches the residual stream.</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/corpus.png" alt="Fourteen sources in the benchmark">
+        <figcaption>The benchmark behind the atlas. Fourteen sources, 12,438 units. Narrative prose is the bulk. Reasoning items and reference text are the smaller slices.</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/heatmap.png" alt="Correlation matrix of the 68 dimensions">
+        <figcaption>The 68 dimensions. Left, raw correlations. Right, the same matrix after the unit-level score is removed. Within-system correlations stay higher in both panels.</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/atlas.png" alt="Computational atlas of expert instances coloured by cognitive system">
+        <figcaption>The atlas on Qwen3.6-35B-A3B: 40 layers by 256 experts, coloured by the fifteen systems. Grey is the 16.3% no dimension claims at |r| = 0.30. Dialogue ratio is marked at layer 28 (r = 0.93) and social presence at layer 8 (r = 0.84). The same parcellation is applied to Gemma-4-26B-A4B and GPT-OSS-20B.</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/interventions.png" alt="Harm readout, fear lesion, and dialogue amplification">
+        <figcaption>Three uses of an area. The illegality readout flags harmful prompts. The fear lesion lowers avoidance by 23% at 20 experts and 28% at 40. Dialogue density rises 99% from the area alone and 540% when the instruction and the area act together; a matched neutral set rises 26%.</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/ablation.png" alt="Ablation of the 50 most selective experts">
+        <figcaption>Zeroing the 50 most selective experts leaves the probe intact (social presence 0.590 to 0.613, dialogue ratio 0.560 to 0.568) and moves the hidden state farther than a matched random ablation.</figcaption>
+      </figure>
 
-    <h2>The numbers</h2>
-    <table>
-      <caption>Core figures from the atlas and the three interventions.</caption>
-      <tr><th>Benchmark</th><td>12,438 units, 68 dimensions, 15 systems, 14 sources</td></tr>
-      <tr><th>Localization</th><td>94.9% of expert–dimension pairs pass FDR at q = 0.05. Peak |r| is 0.43–0.93, median 0.73.</td></tr>
-      <tr><th>Within source</th><td>Median peak |r| 0.57, against ≤ 0.04 under within-source permutation. Map agreement 0.72 overall, 0.92 in narrative registers.</td></tr>
-      <tr><th>Areas</th><td>83.7% of expert instances assigned at |r| ≥ 0.30; 16.3% grey. Modularity Q = 0.038, z = 87.</td></tr>
-      <tr><th>Depth</th><td>Style early (formality at layer 3, r = −0.89). Social presence at layer 8, r = 0.84. Dialogue ratio at layer 28, r = 0.93.</td></tr>
-      <tr><th>Harm readout</th><td>AUC 0.992 against ordinary instructions, 0.923 against topic-matched safe prompts.</td></tr>
-      <tr><th>Fear lesion</th><td>Avoidance down 12.5 points from 53.7%. Neutral lesion, 1.3 points. Perplexity 7.35 against 7.30.</td></tr>
-      <tr><th>Dialogue amplification</th><td>Density +99% from the area, +540% with the instruction, +26% from a neutral set. Perplexity 7.30 → 9.02.</td></tr>
-      <tr><th>Other models</th><td>Peak-profile ρ = 0.927 with Gemma-4-26B-A4B, and 0.824 and 0.828 with GPT-OSS-20B.</td></tr>
-    </table>
+      <h3 style="font-size:22px;letter-spacing:-0.02em;margin:8px 0 8px;">A sentence moving through the areas</h3>
+      <p class="section-lead">One sentence from Mark Twain, <cite>A Tramp Abroad</cite>: “We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” As each token is routed, the areas that receive the selected experts light up. On “train”, embodiment is the area lit most often. This recording is the Qwen router, the model drawn in the atlas above.</p>
+      <figure class="exhibit">
+        <p class="sentence" id="sentence"></p>
+        <p class="meta" id="citation"></p>
+        <div class="key" id="key"></div>
+        <canvas id="atlas" width="1068" height="520"></canvas>
+        <p class="meta">Areas lit by this token <button id="toggle" type="button">Pause</button></p>
+        <div class="chips" id="chips"></div>
+        <figcaption>Computational brain areas lighting for one sentence. The highlight is the token being routed.</figcaption>
+        <noscript><img src="demo/areas.gif" alt="Computational brain areas lighting as a Twain sentence is routed."></noscript>
+      </figure>
+    </div>
+  </section>
 
-    <h2>Figures</h2>
-    <figure>
-      <img src="figures/corpus.png" alt="Fourteen sources in the benchmark">
-      <figcaption>The benchmark. Fourteen sources, 12,438 units. Narrative prose is the bulk of the ring. Reasoning items and reference text are the smaller slices. The bar panels are the 68 dimensions, grouped into the 15 systems.</figcaption>
-    </figure>
-    <figure>
-      <img src="figures/routing-ratings.png" alt="Routing pathways compared with human ratings">
-      <figcaption>Why routing is a candidate for the atlas. On the Miao narratives, pathways through experts track continuous human ratings of social cognition and theory of mind.</figcaption>
-    </figure>
-    <figure>
-      <img src="figures/granularity.png" alt="Expert routing compared with attention heads and the residual stream">
-      <figcaption>At a compact feature budget, expert routing predicts those ratings about twice as well as attention heads (mean r 0.32 against 0.16) and matches the residual stream.</figcaption>
-    </figure>
-    <figure>
-      <img src="figures/heatmap.png" alt="Correlation matrix of the 68 dimensions">
-      <figcaption>System structure in the scores. Left, raw correlations among the 68 dimensions. Right, the same matrix after the unit-level score is removed. Within-system correlations stay higher in both panels.</figcaption>
-    </figure>
-    <figure>
-      <img src="figures/atlas.png" alt="Computational atlas, experts coloured by cognitive system">
-      <figcaption>The atlas. Each row is a layer and each mark is an expert, coloured by cognitive system. Grey, along the side of each layer, is the 16.3% that no dimension claims at |r| = 0.30. Dialogue ratio is marked at layer 28 (r = 0.93) and social presence at layer 8 (r = 0.84). This drawing is the Qwen array, 40 layers by 256 experts. The parcellation procedure is the one applied to all three models.</figcaption>
-    </figure>
-    <figure>
-      <img src="figures/interventions.png" alt="Harm readout, fear lesion, and dialogue amplification">
-      <figcaption>Three uses of an area. Left, the illegality readout on harmful and benign prompts. Middle, the fear lesion: avoidance falls 23% at 20 experts and 28% at 40, and a neutral lesion does not. Right, dialogue density rises 99% from the area alone and 540% when the instruction and the area act together.</figcaption>
-    </figure>
-    <figure>
-      <img src="figures/ablation.png" alt="Ablation of the 50 most selective experts">
-      <figcaption>A coalition, not a single cell. Zeroing the 50 most selective experts leaves the probe at least as high (social presence 0.590 to 0.613, dialogue ratio 0.560 to 0.568) and moves the hidden state farther than a matched random ablation.</figcaption>
-    </figure>
-
-    <h2>A sentence moving through the areas</h2>
-    <p>The figure above is the standing map. Below, one sentence walks across it. As each token is routed, the areas that receive the selected experts light up, layer by layer. The sentence is from Mark Twain, <cite>A Tramp Abroad</cite>: “We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” Content words and function words do not land in the same parcels. On “train”, embodiment is the area lit most often. The recording is the Qwen router, the model of the main figures, keeping eight experts out of 256 at each of 40 layers. The parcels are the fifteen systems of the atlas, in the same order as the figure.</p>
-    <figure class="exhibit">
-      <p class="sentence" id="sentence"></p>
-      <p class="meta" id="citation"></p>
-      <div class="key" id="key"></div>
-      <canvas id="atlas" width="1068" height="520"></canvas>
-      <p class="meta">Areas lit by this token <button id="toggle" type="button">Pause</button></p>
-      <div class="chips" id="chips"></div>
-      <figcaption>Computational brain areas lighting for one sentence. The highlight is the token being routed. Counts are how many of its selected experts fell in each area. Embodiment leads on “train”.</figcaption>
-      <noscript><img src="demo/areas.gif" alt="Computational brain areas lighting as a Twain sentence is routed, token by token."></noscript>
-    </figure>
-  </main>
-  <footer>Zi Liang and colleagues, The Hong Kong Polytechnic University. Code and figure scripts: <a href="https://github.com/liangzid/brainScope">liangzid/brainScope</a>.</footer>
+  <footer>Zi Liang, Yanyu Ren, Junxu Liu, Shiqin Tang, Qingqing Ye, and Haibo Hu. Code and figure scripts: <a href="https://github.com/liangzid/brainScope">liangzid/brainScope</a>.</footer>
   <script>
     const sentence = document.getElementById("sentence");
     const canvas = document.getElementById("atlas");
@@ -161,7 +202,7 @@
         sentence.appendChild(span);
         return span;
       });
-      document.getElementById("citation").textContent = "Mark Twain, A Tramp Abroad. The mark follows the token. The colours are the fifteen cognitive systems.";
+      document.getElementById("citation").textContent = "Mark Twain, A Tramp Abroad. The colours are the fifteen cognitive systems.";
       const key = document.getElementById("key");
       data.systems.forEach((system) => {
         const item = document.createElement("span");
@@ -199,9 +240,9 @@
         const token = data.tokens[tokenIndex];
         if (revealed > 0) {
           const play = Math.min(revealed, 40) - 1;
-          ctx.strokeStyle = "#1f4e79";
+          ctx.strokeStyle = "#1d4e89";
           ctx.strokeRect(ox + 0.5, play * rowH + 0.5, 256 * cellW - 1, rowH - 3);
-          ctx.fillStyle = "#1f4e79";
+          ctx.fillStyle = "#1d4e89";
           ctx.fillText(String(play).padStart(2, "0"), 2, play * rowH + 11);
           for (let layer = 0; layer < revealed; layer++) {
             token.hits[layer].forEach((slot) => {
