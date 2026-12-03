@@ -2,6 +2,12 @@
 
 On every token a sparse model keeps 8 experts out of 256, and it does that again at each of 40 layers. BrainScope asks whether those choices settle into regions.
 
+![One sentence from A Tramp Abroad crossing the Qwen atlas. The token train lights the embodiment area.](docs/demo/areas.gif)
+
+[areas.mp4](docs/demo/areas.mp4)
+
+“We took the train next morning and returned to Baden-Baden through fearful fogs of dust.” Mark Twain, *A Tramp Abroad* (Project Gutenberg 119), unit `gutenberg_119_f6142da2cdae`. Qwen3.6-35B-A3B routes that sentence. Each layer is sorted into computational brain areas in the same order as the paper’s atlas. The bright marks are the eight experts the router kept for the marked token. On “train”, embodiment is the area lit most often.
+
 ![Census of the final-v3 manifest: 12,438 units, 68 dimensions, 14 sources](docs/demo/corpus-census.gif)
 
 [corpus-census.mp4](docs/demo/corpus-census.mp4)
@@ -144,9 +150,11 @@ scripts/                   final-v3 analysis and the paper figures
 make_fig_heatmap_v3.py     68-dimension correlation figure
 build_freq_cache.py        per-unit expert frequencies, an input to selectivity
 compute_selectivity.py     Spearman maps from a frequency cache
-docs/index.html            figures, the results table, and the routing animation
+docs/index.html            the atlas exhibit, then the results table and the figures
+docs/exhibit/              the sentence, its real routes, and a still of the atlas
 docs/figures/              the paper figures shown above
-docs/demo/                 terminal recordings and the routing animation
+docs/demo/                 the atlas animation, then the terminal recordings
+scripts/render_area_exhibit.py   rebuilds the exhibit from the local routing and parcellation
 ```
 
 Tests `test_cooccurrence_smoke.py` and `test_cooccurrence_v2.py` exercise `brainscope.cooccurrence`, which `scripts/build_cooccurrence_final_v3.py` calls.
