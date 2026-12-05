@@ -35,15 +35,17 @@ def main() -> None:
     dims, k_vals = d["dims"], d["k_values"]
     n = len(dims)
 
+    # One row: probing | cosine for each dimension, so the SI figure
+    # sits on a single line (团长, 2026-12-05).
     fig, axes = plt.subplots(
-        n, 2, figsize=(6.4, 1.55 * n + 0.55),
-        gridspec_kw={"hspace": 0.62, "wspace": 0.28},
+        1, 2 * n, figsize=(3.15 * 2 * n, 2.35),
+        gridspec_kw={"wspace": 0.38},
     )
-    axes = np.atleast_2d(axes)
+    axes = np.atleast_1d(axes)
 
     for i, dim in enumerate(dims):
         k = int(k_vals[i])
-        ax_r, ax_c = axes[i]
+        ax_r, ax_c = axes[2 * i], axes[2 * i + 1]
 
         # Left: probing performance before and after ablation.
         vals = [float(d["original_probe_r"][i]), float(d["ablated_probe_r"][i])]
@@ -73,6 +75,8 @@ def main() -> None:
                              fontsize=9)
         ax_c.set_ylim(0, max(cds) * 1.30)
         ax_c.set_ylabel("Cosine distance", fontsize=9)
+        ax_c.set_title(DISPLAY.get(str(dim), str(dim)), fontsize=10,
+                       fontweight="bold", pad=6)
         ax_c.tick_params(labelsize=8.5)
         ax_c.yaxis.grid(True, color="#dddddd", linewidth=0.4)
         ax_c.set_axisbelow(True)
